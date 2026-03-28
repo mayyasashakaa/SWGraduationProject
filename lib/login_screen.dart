@@ -5,6 +5,8 @@ import 'reset_password_screen.dart';
 import 'dart:convert' show jsonDecode, jsonEncode;
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import 'admin_dashboard.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 final String baseUrl = kIsWeb
     ? "http://localhost:5000"
@@ -37,19 +39,36 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 && data.containsKey("token")) {
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(
-            builder: (context) => UserInfoScreen(
-              email: emailController.text,
-              token: data["token"],
+        // --- 🟢 التعديل الجوهري هنا ---
+
+        // 1. حفظ التوكن فوراً في الذاكرة (مهم جداً للآدمن والمستخدم)
+        final SharedPreferences prefs = await SharedPreferences.getInstance();
+        await prefs.setString('token', data["token"]);
+
+        // 2. استخراج الـ role
+        final String userRole = data["user"]["role"];
+
+        if (userRole.toLowerCase() == "admin") {
+          // الآن عندما ننتقل للداشبورد، سيكون التوكن "محفوظاً" وجاهزاً للاستخدام
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const AdminDashboard()),
+          );
+        } else {
+          // للمستخدم العادي
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => UserInfoScreen(
+                email: emailController.text,
+                token: data["token"],
+              ),
             ),
-          ),
-        );
+          );
+        }
       } else {
-        // 🔹 هنا بدل الـ SnackBar
         setState(() {
-          passwordError = "Invalid email or password"; // يظهر تحذير بجانب الحقل
+          passwordError = data["message"] ?? "Invalid email or password";
         });
       }
     } catch (e) {
