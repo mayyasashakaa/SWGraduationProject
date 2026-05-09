@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Swproject</string>
+	<string>Flutter Application 1</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -15,7 +15,7 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>swproject</string>
+	<string>flutter_application_1</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -66,5 +66,13 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>We use the camera to set your profile photo.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>We use your photo library to set your profile photo.</string>
+	<key>NSHealthShareUsageDescription</key>
+	<string>We read your step count from Apple Health to show daily activity on the home screen.</string>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>We read your step count from Apple Health to show daily activity on the home screen.</string>
 </dict>
 </plist>

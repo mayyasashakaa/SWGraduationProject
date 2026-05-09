@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'dart:convert' show jsonEncode, jsonDecode;
 import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart';
+import '../theme/finesse_brand.dart';
+import '../theme/finesse_theme.dart';
+import '../widgets/finesse_navy_backdrop.dart';
 import 'login_screen.dart';
 
 final String baseUrl = kIsWeb
@@ -87,7 +90,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         );
 
         Navigator.of(context).pushAndRemoveUntil(
-          MaterialPageRoute(builder: (context) => LoginScreen()),
+          MaterialPageRoute(builder: (context) => const LoginScreen()),
           (route) => false,
         );
       } else {
@@ -114,237 +117,220 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     }
   }
 
+  InputDecoration _fieldDecoration(BuildContext context, String hint) {
+    final au = AuthFormTokens.of(context);
+    return InputDecoration(
+      hintText: hint,
+      hintStyle: TextStyle(color: au.textHint, fontSize: 14),
+      filled: true,
+      fillColor: au.fieldBg,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: au.fieldBorderIdle),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: FinesseBrand.accent, width: 1.5),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final au = AuthFormTokens.of(context);
     return Scaffold(
-      backgroundColor: const Color(0xFFF3F6FB),
-      body: SafeArea(
-        child: Container(
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF0F172A), Color(0xFF22C55E)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(32),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.12),
-                        blurRadius: 40,
-                        offset: const Offset(0, 24),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: const [
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor: Color(0xFFEFFDF4),
-                            child: Icon(
-                              Icons.lock_reset,
-                              size: 28,
-                              color: Color(0xFF22C55E),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        "Reset your password",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF111827),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        "We sent a 6-digit code to ${widget.email}. Enter the code below, then choose a new password.",
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF6B7280),
-                          height: 1.4,
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        "Reset code",
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF4B5563),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: codeController,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          hintText: "123456",
-                          filled: true,
-                          fillColor: const Color(0xFFF9FAFB),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF22C55E),
-                              width: 1.4,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        "New password",
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF4B5563),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: passwordController,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          hintText: "Create a strong password",
-                          filled: true,
-                          fillColor: const Color(0xFFF9FAFB),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF22C55E),
-                              width: 1.4,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        "Use at least 8 characters with uppercase, numbers and symbols.",
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      const Text(
-                        "Confirm new password",
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: Color(0xFF4B5563),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      TextField(
-                        controller: confirmPasswordController,
-                        obscureText: true,
-                        decoration: InputDecoration(
-                          hintText: "Repeat new password",
-                          filled: true,
-                          fillColor: const Color(0xFFF9FAFB),
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFFE5E7EB),
-                            ),
-                          ),
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF22C55E),
-                              width: 1.4,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 24),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF22C55E),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
-                            elevation: 8,
-                            shadowColor: const Color(
-                              0xFF22C55E,
-                            ).withOpacity(0.4),
-                          ),
-                          onPressed: isSubmitting ? null : _submitReset,
-                          child: isSubmitting
-                              ? const SizedBox(
-                                  width: 20,
-                                  height: 20,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    valueColor: AlwaysStoppedAnimation<Color>(
-                                      Colors.white,
-                                    ),
-                                  ),
-                                )
-                              : const Text(
-                                  "Change password",
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing: 0.4,
+      backgroundColor: FinesseTheme.pageCanvas(context),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const FinesseNavyBackdrop(),
+          SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 32,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
+                    decoration: BoxDecoration(
+                      color: au.card,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: au.border, width: 0.5),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 72,
+                              height: 72,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: FinesseBrand.accent.withValues(
+                                    alpha: 0.25,
                                   ),
                                 ),
+                              ),
+                              child: const Center(
+                                child: Icon(
+                                  Icons.lock_reset_rounded,
+                                  size: 32,
+                                  color: FinesseBrand.accent,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.of(context).pop();
-                        },
-                        child: const Text(
-                          "Back to login",
+                        const SizedBox(height: 18),
+                        Text(
+                          "Reset your password",
+                          textAlign: TextAlign.center,
                           style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF6B7280),
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: au.text,
+                            letterSpacing: -0.4,
                           ),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 8),
+                        Text(
+                          "We sent a 6-digit code to ${widget.email}. Enter the code below, then choose a new password.",
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: au.textMuted,
+                            height: 1.45,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        Text(
+                          "RESET CODE",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: au.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: codeController,
+                          keyboardType: TextInputType.number,
+                          style: TextStyle(color: au.text),
+                          cursorColor: FinesseBrand.accent,
+                          decoration: _fieldDecoration(context, "123456"),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          "NEW PASSWORD",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: au.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: passwordController,
+                          obscureText: true,
+                          style: TextStyle(color: au.text),
+                          cursorColor: FinesseBrand.accent,
+                          decoration: _fieldDecoration(
+                            context,
+                            "Create a strong password",
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          "Use at least 8 characters with uppercase, numbers and symbols.",
+                          style: TextStyle(fontSize: 11, color: au.textMuted),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          "CONFIRM PASSWORD",
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 1.1,
+                            color: au.textMuted,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        TextField(
+                          controller: confirmPasswordController,
+                          obscureText: true,
+                          style: TextStyle(color: au.text),
+                          cursorColor: FinesseBrand.accent,
+                          decoration: _fieldDecoration(
+                            context,
+                            "Repeat new password",
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          height: 52,
+                          child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: FinesseBrand.accent,
+                              foregroundColor: const Color(0xFF042F2E),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            onPressed: isSubmitting ? null : _submitReset,
+                            child: isSubmitting
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      valueColor: AlwaysStoppedAnimation<Color>(
+                                        Color(0xFF042F2E),
+                                      ),
+                                    ),
+                                  )
+                                : const Text(
+                                    "Change password",
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(
+                            "Back to login",
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: FinesseBrand.accent.withValues(
+                                alpha: 0.95,
+                              ),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }

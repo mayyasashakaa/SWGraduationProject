@@ -3,6 +3,17 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+// ── توحيد الألوان مع واجهة الأدمن ──
+class FC {
+  static const bgAlt = Color(0xFFF3F6FB);
+  static const border = Color(0xFFE5E7EB);
+  static const txtPri = Color(0xFF111827);
+  static const txtMuted = Color(0xFF6B7280);
+  static const green = Color(0xFF22C55E);
+  static const greenDark = Color(0xFF16A34A);
+  static const greenLight = Color(0xFFDCFCE7);
+}
+
 class AddMealScreen extends StatefulWidget {
   const AddMealScreen({super.key});
 
@@ -13,7 +24,6 @@ class AddMealScreen extends StatefulWidget {
 class _AddMealScreenState extends State<AddMealScreen> {
   final _formKey = GlobalKey<FormState>();
 
-  // المتحكمات
   final TextEditingController nameController = TextEditingController();
   final TextEditingController descController = TextEditingController();
   final TextEditingController calController = TextEditingController();
@@ -26,7 +36,6 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   Future<void> saveMeal() async {
     if (!_formKey.currentState!.validate()) return;
-
     setState(() => isSaving = true);
 
     try {
@@ -34,9 +43,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.post(
-        Uri.parse(
-          'http://localhost:5000/api/admin/addMeal',
-        ), // تأكدي من المسار في الباكيند
+        Uri.parse('http://localhost:5000/api/admin/addMeal'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${token?.trim()}',
@@ -57,7 +64,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text("✅ Meal Added Successfully!"),
-            backgroundColor: Colors.green,
+            backgroundColor: FC.green,
           ),
         );
         Navigator.pop(context);
@@ -77,153 +84,153 @@ class _AddMealScreenState extends State<AddMealScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC), // نفس خلفية صفحة التمارين
+      backgroundColor: FC.bgAlt,
       appBar: AppBar(
+        elevation: 0,
+        backgroundColor: Colors.white,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: FC.txtPri,
+            size: 20,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: const Text(
           "New Meal",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            color: FC.txtPri,
+            fontWeight: FontWeight.w800,
+            fontSize: 20,
+            fontFamily: 'Sora',
+          ),
         ),
-        backgroundColor: const Color(0xFF0F172A),
-        elevation: 0,
-        iconTheme: const IconThemeData(color: Colors.white),
+        shape: const Border(bottom: BorderSide(color: FC.border, width: 1)),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _buildSectionTitle("Meal Information"),
-              _buildTextField(nameController, "Meal Name", Icons.restaurant),
-              _buildTextField(descController, "Description", Icons.description),
-              _buildTypeDropdown(), // دروب داون منسق
-
-              const SizedBox(height: 25),
-              _buildSectionTitle("Nutritional Values"),
-              _buildTextField(
-                calController,
-                "Total Calories",
-                Icons.local_fire_department,
-                isNumber: true,
-              ),
-
-              Row(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: 800,
+            ), // محاذاة عرضية مريحة للعين
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _buildTextField(
-                      proteinController,
-                      "Protein (g)",
-                      Icons.fitness_center,
-                      isNumber: true,
-                    ),
+                  _buildSectionTitle("Meal Information"),
+                  _buildTextField(
+                    nameController,
+                    "Meal Name",
+                    Icons.restaurant_outlined,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildTextField(
-                      carbsController,
-                      "Carbs (g)",
-                      Icons.bakery_dining,
-                      isNumber: true,
-                    ),
+                  _buildTextField(
+                    descController,
+                    "Description",
+                    Icons.notes_rounded,
+                    maxLines: 3,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildTextField(
-                      fatsController,
-                      "Fats (g)",
-                      Icons.water_drop,
-                      isNumber: true,
+                  _buildTypeDropdown(),
+
+                  const SizedBox(height: 32),
+                  _buildSectionTitle("Nutritional Values"),
+                  _buildTextField(
+                    calController,
+                    "Total Calories",
+                    Icons.local_fire_department_rounded,
+                    isNumber: true,
+                  ),
+
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _buildTextField(
+                          proteinController,
+                          "Protein (g)",
+                          Icons.fitness_center_rounded,
+                          isNumber: true,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildTextField(
+                          carbsController,
+                          "Carbs (g)",
+                          Icons.bakery_dining_rounded,
+                          isNumber: true,
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: _buildTextField(
+                          fatsController,
+                          "Fats (g)",
+                          Icons.water_drop_rounded,
+                          isNumber: true,
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  const SizedBox(height: 48),
+
+                  // ── زر الحفظ بتصميم Landing Page ──
+                  Center(
+                    child: GestureDetector(
+                      onTap: isSaving ? null : saveMeal,
+                      child: Container(
+                        height: 56,
+                        width: double
+                            .infinity, // كامل العرض داخل الـ ConstrainedBox
+                        decoration: BoxDecoration(
+                          color: FC.green,
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: [
+                            BoxShadow(
+                              color: FC.green.withOpacity(0.3),
+                              blurRadius: 20,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: isSaving
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text(
+                                  "Create Meal",
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
-
-              // 🔹 زر الحفظ المعدل بتصميم عصري (Gradient + Soft Shadow)
-              const SizedBox(height: 45), // مسافة إضافية للأناقة
-              Center(
-                child: GestureDetector(
-                  onTap: isSaving ? null : saveMeal,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    width:
-                        MediaQuery.of(context).size.width *
-                        0.7, // عرض أنيق (ليس كاملاً)
-                    height: 55,
-                    decoration: BoxDecoration(
-                      // 1. تدرج لوني عصري (من الأخضر الفاتح إلى الأخضر الغامق قليلاً)
-                      gradient: LinearGradient(
-                        colors: [
-                          const Color(0xFF22C55E), // الأخضر الأصلي
-                          const Color(0xFF16A34A), // أخضر أغمق قليلاً للعمق
-                        ],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      // 2. زوايا دائرية ناعمة (ليست حادة)
-                      borderRadius: BorderRadius.circular(30),
-                      // 3. ظل ناعم ومتطابق مع لون الزر (يُعطي شعوراً بالطفو)
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFF22C55E).withOpacity(0.35),
-                          blurRadius: 20,
-                          offset: const Offset(0, 10), // الظل للأسفل فقط
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: isSaving
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: const [
-                                Icon(
-                                  Icons.check_circle_outline,
-                                  color: Colors.white,
-                                  size: 20,
-                                ), // أيقونة صغيرة للأناقة
-                                SizedBox(width: 10),
-                                Text(
-                                  "Save Meal",
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                    letterSpacing:
-                                        0.5, // مسافة بسيطة بين الحروف
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
 
-  // --- Widgets مساعدة للديزاين الموحد ---
-
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12, left: 4),
+      padding: const EdgeInsets.only(bottom: 16, left: 4),
       child: Text(
         title,
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-          color: Colors.blueGrey[800],
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w800,
+          color: FC.txtMuted,
+          letterSpacing: 1,
         ),
       ),
     );
@@ -234,31 +241,26 @@ class _AddMealScreenState extends State<AddMealScreen> {
     String label,
     IconData icon, {
     bool isNumber = false,
+    int maxLines = 1,
   }) {
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: FC.border),
       ),
       child: TextFormField(
         controller: controller,
+        maxLines: maxLines,
         keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+        style: const TextStyle(color: FC.txtPri, fontWeight: FontWeight.w600),
         decoration: InputDecoration(
           labelText: label,
-          prefixIcon: Icon(icon, color: const Color(0xFF64748B), size: 20),
+          labelStyle: const TextStyle(color: FC.txtMuted, fontSize: 14),
+          prefixIcon: Icon(icon, color: FC.green, size: 20),
           border: InputBorder.none,
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 12,
-          ),
+          contentPadding: const EdgeInsets.all(16),
         ),
         validator: (value) => value!.isEmpty ? "Required" : null,
       ),
@@ -267,22 +269,29 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
   Widget _buildTypeDropdown() {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(color: Colors.black.withOpacity(0.03), blurRadius: 10),
-        ],
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: FC.border),
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
           value: selectedType,
           isExpanded: true,
-          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF64748B)),
+          icon: const Icon(Icons.expand_more_rounded, color: FC.txtMuted),
+          style: const TextStyle(
+            color: FC.txtPri,
+            fontWeight: FontWeight.w600,
+            fontFamily: 'Sora',
+          ),
           items: ['breakfast', 'lunch', 'dinner', 'snack'].map((String val) {
-            return DropdownMenuItem<String>(value: val, child: Text(val));
+            return DropdownMenuItem<String>(
+              value: val,
+              child: Text(
+                val[0].toUpperCase() + val.substring(1),
+              ), // تحسين شكل الكلمة
+            );
           }).toList(),
           onChanged: (val) => setState(() => selectedType = val!),
         ),
