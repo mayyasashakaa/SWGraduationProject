@@ -1,13 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'app_theme.dart';
 import 'splash_screen.dart';
 import 'services/reminder_notification_service.dart';
 import 'theme/finesse_brand.dart';
 import 'theme/finesse_theme.dart';
 import 'Landing_page.dart';
+import 'firebase_options.dart';
+import 'onboarding_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
   await AppThemeController.load();
   await ReminderNotificationService.init();
   await ReminderNotificationService.rescheduleFromPrefs();
@@ -127,7 +131,7 @@ class FinesseApp extends StatelessWidget {
               ),
             ),
           ),
-          home: const LandingPage(),
+          home: const SplashScreen(),
         );
       },
     );

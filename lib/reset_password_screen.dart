@@ -7,9 +7,9 @@ import '../theme/finesse_theme.dart';
 import '../widgets/finesse_navy_backdrop.dart';
 import 'login_screen.dart';
 
-final String baseUrl = kIsWeb
-    ? "http://localhost:5000"
-    : "http://10.0.2.2:5000";
+import '../services/auth_prefs.dart';
+
+final String baseUrl = finesseApiBase();
 
 class ResetPasswordScreen extends StatefulWidget {
   final String email;

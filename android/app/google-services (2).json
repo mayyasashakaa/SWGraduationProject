@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "852345296208",
+    "project_id": "finesse-f4fa7",
+    "storage_bucket": "finesse-f4fa7.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:852345296208:android:8e22a013d7c698aabbc855",
+        "android_client_info": {
+          "package_name": "com.finesse.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "852345296208-0a7ojd5ca1b59apghlt4tg6g4q3lr7ks.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.finesse.app",
+            "certificate_hash": "5c9ed396b07853f9d404d1a788758c266c446f89"
+          }
+        },
+        {
+          "client_id": "852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCZzSz2lXT7WQ41Wcuiu-qp0r-GYSDZ7Q4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
