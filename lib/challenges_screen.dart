@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../services/fitness_content_service.dart';
+import '../theme/finesse_brand.dart';
+import '../theme/finesse_theme.dart';
+import '../widgets/finesse_screen_chrome.dart';
 
 // ─── Accent (shared across the app) ──────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -699,7 +702,7 @@ class _MyChallengeCard extends StatelessWidget {
                     tween: Tween(begin: 0, end: progress / 100.0),
                     duration: const Duration(milliseconds: 700),
                     curve: Curves.easeOut,
-                    builder: (_, v, __) => LinearProgressIndicator(
+                    builder: (_, v, _) => LinearProgressIndicator(
                       value: v,
                       minHeight: 8,
                       backgroundColor: p.divider,

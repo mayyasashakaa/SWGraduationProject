@@ -10,6 +10,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'admin/admin_shell_screen.dart';
 import 'admin/admin_ui_shared.dart';
+import 'admin/staff_support_inbox_screen.dart';
+import 'support_chat_screen.dart';
 import 'ai_coach_screen.dart';
 import 'challenges_screen.dart';
 import 'meal_plan_screen.dart';
@@ -756,6 +758,18 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    void goMessages() {
+      final vr = user?["role"]?.toString().toLowerCase() ?? "user";
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => finesseStaffHubEligible(vr)
+              ? StaffSupportInboxScreen(token: widget.token, viewerRole: vr)
+              : SupportChatScreen(token: widget.token),
+        ),
+      );
+    }
+
     final body = _DashboardBody(
       isLoading: isLoading,
       error: error,
@@ -875,6 +889,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     calorieTarget: calorieTarget,
                     remainingCalories: remainingCalories,
                     onProfile: goProfile,
+                    onMessages: goMessages,
                     onSettings: goSettings,
                     onRefresh: _fetchDashboard,
                   ),
@@ -900,6 +915,7 @@ class _HomeScreenState extends State<HomeScreen> {
             calorieTarget: calorieTarget,
             remainingCalories: remainingCalories,
             onProfile: goProfile,
+            onMessages: goMessages,
             onSettings: goSettings,
             onRefresh: _fetchDashboard,
           ),
@@ -1004,7 +1020,7 @@ class _TopBar extends StatelessWidget {
   final String userName, userGoalLabel, avatarLetter;
   final String? profileImageDataUrl;
   final int calorieTarget, remainingCalories;
-  final VoidCallback onProfile, onSettings, onRefresh;
+  final VoidCallback onProfile, onMessages, onSettings, onRefresh;
 
   const _TopBar({
     required this.palette,
@@ -1015,6 +1031,7 @@ class _TopBar extends StatelessWidget {
     required this.calorieTarget,
     required this.remainingCalories,
     required this.onProfile,
+    required this.onMessages,
     required this.onSettings,
     required this.onRefresh,
   });
@@ -1100,7 +1117,23 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              // Settings
+              _Tappable(
+                onTap: onMessages,
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: p.iconBg,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.chat_bubble_outline_rounded,
+                    color: const Color(0xFF06B6D4),
+                    size: 18,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
               _Tappable(
                 onTap: onSettings,
                 child: Container(

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/profile_api.dart';
-import '../theme/finesse_brand.dart';
 import '../widgets/profile_avatar.dart';
 import 'user_info_screen.dart';
 

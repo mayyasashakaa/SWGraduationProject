@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../services/support_chat_api.dart';
+import '../theme/finesse_brand.dart';
+import '../theme/finesse_theme.dart';
+import '../widgets/support_video_call.dart';
 
 // ─── Accent (same as SettingsScreen) ─────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -756,7 +759,10 @@ class _AppBar extends StatelessWidget {
   final _Palette palette;
   final String title, subtitle;
   final bool loading;
+  final bool videoLoading;
+  final bool showVideo;
   final VoidCallback onBack, onRefresh;
+  final VoidCallback? onVideoCall;
 
   const _AppBar({
     required this.palette,
@@ -765,6 +771,9 @@ class _AppBar extends StatelessWidget {
     required this.loading,
     required this.onBack,
     required this.onRefresh,
+    this.videoLoading = false,
+    this.showVideo = true,
+    this.onVideoCall,
   });
 
   @override
@@ -821,6 +830,15 @@ class _AppBar extends StatelessWidget {
               ],
             ),
           ),
+          if (showVideo && onVideoCall != null && !isClosedSubtitle(subtitle))
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SupportVideoCallButton(
+                loading: videoLoading,
+                enabled: !loading,
+                onPressed: onVideoCall!,
+              ),
+            ),
           GestureDetector(
             onTap: loading ? null : onRefresh,
             child: Container(
@@ -851,6 +869,9 @@ class _AppBar extends StatelessWidget {
   }
 }
 
+bool isClosedSubtitle(String subtitle) =>
+    subtitle.toUpperCase().contains('CLOSED');
+
 // ═════════════════════════════════════════════════════════════════════════════
 // _SupportThreadScreen — individual thread / chat view
 // ═════════════════════════════════════════════════════════════════════════════
@@ -873,6 +894,7 @@ class _SupportThreadScreenState extends State<_SupportThreadScreen> {
   final _scrollCtrl = ScrollController();
   bool _loading = true;
   bool _sending = false;
+  bool _videoLoading = false;
   List<dynamic> _messages = [];
   String? _status;
 
@@ -929,6 +951,34 @@ class _SupportThreadScreenState extends State<_SupportThreadScreen> {
     await _load();
   }
 
+  Future<void> _startVideoCall() async {
+    if (_videoLoading || _status == 'closed') return;
+    setState(() => _videoLoading = true);
+    try {
+      final out = await SupportChatApi.createVideoCall(
+        widget.token,
+        widget.threadId,
+      );
+      final meeting = out['meeting'] is Map
+          ? Map<String, dynamic>.from(out['meeting'] as Map)
+          : <String, dynamic>{};
+      final joinUrl = meeting['joinUrl']?.toString();
+      if (!mounted) return;
+      showVideoCallSnackBar(context, reused: out['reused'] == true);
+      if (joinUrl != null && joinUrl.isNotEmpty) {
+        await launchVideoCallUrl(joinUrl);
+      }
+      await _load();
+    } on SupportChatApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message), behavior: SnackBarBehavior.floating),
+      );
+    } finally {
+      if (mounted) setState(() => _videoLoading = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _Palette.of(context);
@@ -947,6 +997,9 @@ class _SupportThreadScreenState extends State<_SupportThreadScreen> {
                   ? 'Status: ${_status!.toUpperCase()}'
                   : 'Conversation',
               loading: _loading,
+              videoLoading: _videoLoading,
+              showVideo: !isClosed,
+              onVideoCall: isClosed ? null : _startVideoCall,
               onBack: () => Navigator.maybePop(context),
               onRefresh: _load,
             ),
@@ -1116,6 +1169,9 @@ class _MessageBubble extends StatelessWidget {
               body,
               style: TextStyle(fontSize: 14, color: p.textPrimary, height: 1.4),
             ),
+            if (messageHasVideoCallLink(body)) ...[
+              SupportVideoJoinChip(joinUrl: extractVideoCallUrl(body)!),
+            ],
           ],
         ),
       ),

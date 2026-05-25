@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../theme/finesse_brand.dart';
-import '../theme/finesse_theme.dart';
 import 'login_screen.dart';
 
 // ─── Accent (matches settings_screen) ────────────────────────────────────────

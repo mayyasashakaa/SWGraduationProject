@@ -551,7 +551,7 @@ class _LoginScreenState extends State<LoginScreen>
                                       value: _rememberEmail,
                                       onChanged: (v) =>
                                           setState(() => _rememberEmail = v),
-                                      activeColor: _emerald,
+                                      activeThumbColor: _emerald,
                                       activeTrackColor: _emerald.withValues(
                                         alpha: 0.25,
                                       ),
@@ -1083,7 +1083,7 @@ class _FancyInputField extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (suffixIcon != null) suffixIcon!,
+                ?suffixIcon,
               ],
             ),
           ),

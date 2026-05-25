@@ -214,9 +214,9 @@ class _SignupScreenState extends State<SignupScreen>
         final msg = data["message"] ?? "Registration failed";
         final field = data["field"] ?? "";
         setState(() {
-          if (field == "name")
+          if (field == "name") {
             _nameError = msg;
-          else if (field == "email")
+          } else if (field == "email")
             _emailError = msg;
           else if (field == "password")
             _passwordError = msg;
@@ -690,7 +690,7 @@ class _FancyInputField extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (suffixIcon != null) suffixIcon!,
+                ?suffixIcon,
               ],
             ),
           ),

@@ -135,22 +135,24 @@ String _deltaHint(String? goal, double delta) {
   }
   switch (goal) {
     case 'lose_weight':
-      if (start <= target)
+      if (start <= target) {
         return (
           fraction: null,
           caption: 'For fat loss, pick a target below your starting weight.',
         );
+      }
       final total = start - target;
       return (
         fraction: ((start - current) / total).clamp(0.0, 1.0),
         caption: 'How much of the way from start → target (loss).',
       );
     case 'gain_weight':
-      if (start >= target)
+      if (start >= target) {
         return (
           fraction: null,
           caption: 'For gaining, pick a target above your starting weight.',
         );
+      }
       final total = target - start;
       return (
         fraction: ((current - start) / total).clamp(0.0, 1.0),
@@ -158,11 +160,12 @@ String _deltaHint(String? goal, double delta) {
       );
     case 'maintain':
       final diff = (current - target).abs();
-      if (diff <= 2)
+      if (diff <= 2) {
         return (
           fraction: 1.0,
           caption: 'You\'re within ~2 kg of your ideal — solid maintenance.',
         );
+      }
       return (
         fraction: (1.0 - (diff - 2) / 10).clamp(0.0, 1.0),
         caption: 'Closer to your ideal maintenance weight is better.',
@@ -1330,8 +1333,9 @@ class _ChartCard extends StatelessWidget {
                           reservedSize: 28,
                           getTitlesWidget: (v, _) {
                             final i = v.toInt();
-                            if (i < 0 || i >= rows.length)
+                            if (i < 0 || i >= rows.length) {
                               return const SizedBox.shrink();
+                            }
                             final raw =
                                 rows[i]['record_date']?.toString() ?? '';
                             final short = raw.length >= 10

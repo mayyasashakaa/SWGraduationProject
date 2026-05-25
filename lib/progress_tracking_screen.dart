@@ -4,7 +4,6 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../services/weight_progress_api.dart';
-import '../theme/finesse_brand.dart';
 import 'weight_progress_screen.dart';
 
 // ─── Accent (same as SettingsScreen) ─────────────────────────────────────────

@@ -231,7 +231,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget _buildLogo(_Palette p) {
     return AnimatedBuilder(
       animation: _logoCtrl,
-      builder: (_, __) => Opacity(
+      builder: (_, _) => Opacity(
         opacity: _logoOpacity.value,
         child: Transform.scale(
           scale: _logoScale.value,
@@ -306,7 +306,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget _buildShimmerText(_Palette p, String text, TextStyle style) {
     return AnimatedBuilder(
       animation: _shimmerAnim,
-      builder: (_, __) => ShaderMask(
+      builder: (_, _) => ShaderMask(
         blendMode: BlendMode.srcIn,
         shaderCallback: (bounds) => LinearGradient(
           begin: Alignment.centerLeft,
@@ -328,7 +328,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget _buildTextSection(_Palette p) {
     return AnimatedBuilder(
       animation: _textCtrl,
-      builder: (_, __) => Column(
+      builder: (_, _) => Column(
         children: [
           FadeTransition(
             opacity: _nameOpacity,
@@ -371,7 +371,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget _buildPills(_Palette p) {
     return AnimatedBuilder(
       animation: _pillsCtrl,
-      builder: (_, __) => FadeTransition(
+      builder: (_, _) => FadeTransition(
         opacity: _pillsOpacity,
         child: SlideTransition(
           position: _pillsSlide,
@@ -416,7 +416,7 @@ class _SplashScreenState extends State<SplashScreen>
   Widget _buildProgressBar(_Palette p) {
     return AnimatedBuilder(
       animation: _barCtrl,
-      builder: (_, __) => Column(
+      builder: (_, _) => Column(
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(999),

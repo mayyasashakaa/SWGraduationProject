@@ -379,6 +379,19 @@ class AdminApiService {
     _throwIfBad(res);
   }
 
+  static Future<Map<String, dynamic>> createSupportVideoCall(
+    String token,
+    int threadId, {
+    bool forceNew = false,
+  }) async {
+    final uri = Uri.parse(
+      "${_adminBase()}/support/threads/$threadId/video-call",
+    ).replace(queryParameters: forceNew ? {'new': '1'} : null);
+    final res = await http.post(uri, headers: _authHeaders(token));
+    _throwIfBad(res);
+    return Map<String, dynamic>.from(_decode(res) as Map);
+  }
+
   static Future<void> setSupportThreadStatus(
     String token,
     int threadId,

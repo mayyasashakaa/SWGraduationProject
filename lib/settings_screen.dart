@@ -369,8 +369,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         iconColor: const Color(0xFF06B6D4),
                         title: 'Chat with support',
                         subtitle: _resolvedRole == 'user'
-                            ? 'Talk to Coach, Nutritionist, or Admin'
-                            : 'Open staff support inbox',
+                            ? 'Also on Home — message Coach, Nutritionist, or Admin'
+                            : 'Also on Home — staff support inbox',
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(

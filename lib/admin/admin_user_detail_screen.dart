@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../services/admin_api_service.dart';
 import '../../theme/finesse_brand.dart';
+import '../../widgets/finesse_screen_chrome.dart';
 import 'admin_ui_shared.dart';
 
 class AdminUserDetailScreen extends StatefulWidget {
@@ -257,7 +258,7 @@ class _AdminUserDetailScreenState extends State<AdminUserDetailScreen> {
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         flexibleSpace: Container(
-          decoration: const BoxDecoration(gradient: FinesseBrand.gradientHero),
+          decoration: FinesseScreenChrome.heroAppBarDecoration(context),
         ),
         foregroundColor: Colors.white,
         backgroundColor: FinesseBrand.slate,

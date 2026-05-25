@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../services/admin_api_service.dart';
 import '../../theme/finesse_brand.dart';
+import '../../widgets/finesse_screen_chrome.dart';
 import 'admin_ui_shared.dart';
 import 'admin_user_detail_screen.dart';
+import 'staff_support_inbox_screen.dart';
 
 /// Staff hub: [viewerRole] `admin` = overview + members + full catalog; `coach` = members + exercises;
 /// `nutritionist` = members + meals & food categories.
@@ -93,6 +95,27 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     return Scaffold(
       backgroundColor: adminScaffoldBg(context),
+      appBar: staffHubAppBar(
+        context,
+        viewerRole: _vr,
+        actions: [
+          IconButton(
+            tooltip: 'Support inbox',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => StaffSupportInboxScreen(
+                    token: widget.token,
+                    viewerRole: _vr,
+                  ),
+                ),
+              );
+            },
+            icon: const Icon(Icons.support_agent_rounded),
+          ),
+        ],
+      ),
       body: IndexedStack(
         index: _index.clamp(0, stackChildren.length - 1),
         children: stackChildren,
@@ -133,20 +156,7 @@ class _CoachCatalogPane extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomScrollView(
       slivers: [
-        SliverAppBar(
-          pinned: true,
-          title: const Text(
-            "Exercises",
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: FinesseBrand.gradientHero,
-            ),
-          ),
-          foregroundColor: Colors.white,
-          backgroundColor: FinesseBrand.slate,
-        ),
+        staffPaneSliverAppBar(context, title: 'Exercises'),
         SliverFillRemaining(child: _ExercisesListTab(token: token)),
       ],
     );
@@ -183,27 +193,29 @@ class _NutritionCatalogPaneState extends State<_NutritionCatalogPane>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Material(
-          elevation: 0,
-          color: FinesseBrand.slate,
-          child: TabBar(
-            controller: _tab,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
+        Container(
+          decoration: FinesseScreenChrome.heroAppBarDecoration(context),
+          child: Material(
+            color: Colors.transparent,
+            child: TabBar(
+              controller: _tab,
+              labelStyle: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 13,
+              ),
+              unselectedLabelStyle: const TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
+              ),
+              labelColor: Colors.white,
+              unselectedLabelColor: Colors.white60,
+              indicatorColor: FinesseBrand.accent,
+              indicatorWeight: 3,
+              tabs: const [
+                Tab(text: 'Meals'),
+                Tab(text: 'Food cats'),
+              ],
             ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-            labelColor: Colors.white,
-            unselectedLabelColor: Colors.white60,
-            indicatorColor: FinesseBrand.accent,
-            indicatorWeight: 3,
-            tabs: const [
-              Tab(text: "Meals"),
-              Tab(text: "Food cats"),
-            ],
           ),
         ),
         Expanded(
@@ -271,19 +283,9 @@ class _OverviewPaneState extends State<_OverviewPane> {
     final scheme = Theme.of(context).colorScheme;
     return CustomScrollView(
       slivers: [
-        SliverAppBar(
-          pinned: true,
-          title: const Text(
-            "Overview",
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: FinesseBrand.gradientHero,
-            ),
-          ),
-          foregroundColor: Colors.white,
-          backgroundColor: FinesseBrand.slate,
+        staffPaneSliverAppBar(
+          context,
+          title: 'Overview',
           actions: [
             IconButton(
               onPressed: _load,
@@ -538,19 +540,9 @@ class _MembersPaneState extends State<_MembersPane> {
 
     return CustomScrollView(
       slivers: [
-        SliverAppBar(
-          pinned: true,
-          title: const Text(
-            "Members",
-            style: TextStyle(fontWeight: FontWeight.w800),
-          ),
-          flexibleSpace: Container(
-            decoration: const BoxDecoration(
-              gradient: FinesseBrand.gradientHero,
-            ),
-          ),
-          foregroundColor: Colors.white,
-          backgroundColor: FinesseBrand.slate,
+        staffPaneSliverAppBar(
+          context,
+          title: 'Members',
           actions: [
             IconButton(
               onPressed: _load,
@@ -831,33 +823,35 @@ class _LibraryPaneState extends State<_LibraryPane>
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Material(
-            elevation: 0,
-            color: FinesseBrand.slate,
-            child: TabBar(
-              controller: _tab,
-              isScrollable: true,
-              tabAlignment: TabAlignment.start,
-              labelStyle: const TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 13,
+          Container(
+            decoration: FinesseScreenChrome.heroAppBarDecoration(context),
+            child: Material(
+              color: Colors.transparent,
+              child: TabBar(
+                controller: _tab,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+                labelColor: Colors.white,
+                unselectedLabelColor: Colors.white60,
+                indicatorColor: FinesseBrand.accent,
+                indicatorWeight: 3,
+                splashBorderRadius: BorderRadius.circular(12),
+                tabs: const [
+                  Tab(text: "Meals"),
+                  Tab(text: "Exercises"),
+                  Tab(text: "Challenges"),
+                  Tab(text: "Food cats"),
+                  Tab(text: "Assign"),
+                ],
               ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white60,
-              indicatorColor: FinesseBrand.accent,
-              indicatorWeight: 3,
-              splashBorderRadius: BorderRadius.circular(12),
-              tabs: const [
-                Tab(text: "Meals"),
-                Tab(text: "Exercises"),
-                Tab(text: "Challenges"),
-                Tab(text: "Food cats"),
-                Tab(text: "Assign"),
-              ],
             ),
           ),
           Expanded(

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
 import '../widgets/finesse_screen_chrome.dart';
 

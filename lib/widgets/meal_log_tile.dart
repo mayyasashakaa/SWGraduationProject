@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/meal_intake_service.dart';
-import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
 
 /// Opens bottom sheet to log a custom snack / meal (no [meal_id]).

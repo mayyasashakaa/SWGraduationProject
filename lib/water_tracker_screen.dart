@@ -394,7 +394,7 @@ class _ProgressCard extends StatelessWidget {
           // ── Circular progress ──────────────────────────────────────────
           AnimatedBuilder(
             animation: progressAnim,
-            builder: (_, __) => SizedBox(
+            builder: (_, _) => SizedBox(
               width: 148,
               height: 148,
               child: Stack(
@@ -471,7 +471,7 @@ class _ProgressCard extends StatelessWidget {
           // ── Linear progress ────────────────────────────────────────────
           AnimatedBuilder(
             animation: progressAnim,
-            builder: (_, __) => ClipRRect(
+            builder: (_, _) => ClipRRect(
               borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: progressAnim.value,

@@ -147,12 +147,13 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
       return;
     }
     if (remaining > 240) {
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Log each exercise with its button first.'),
           ),
         );
+      }
       return;
     }
 
@@ -167,7 +168,9 @@ class _WorkoutSessionScreenState extends State<WorkoutSessionScreen> {
 
     if (ok) {
       setState(() {
-        for (var i = 0; i < widget.exercises.length; i++) _loggedIndices.add(i);
+        for (var i = 0; i < widget.exercises.length; i++) {
+          _loggedIndices.add(i);
+        }
       });
       await widget.onLogged?.call();
       if (!mounted) return;

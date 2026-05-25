@@ -188,15 +188,16 @@ class _RemindersScreenState extends State<RemindersScreen> {
         ),
       ),
     );
-    if (r != null)
+    if (r != null) {
       setState(() {
-        if (slot == 0)
+        if (slot == 0) {
           _waterH0 = r;
-        else if (slot == 1)
+        } else if (slot == 1)
           _waterH1 = r;
         else
           _waterH2 = r;
       });
+    }
   }
 
   Future<void> _save() async {
@@ -437,8 +438,9 @@ class _RemindersScreenState extends State<RemindersScreen> {
                                     ],
                                   ),
                                 );
-                                if (day != null)
+                                if (day != null) {
                                   setState(() => _weightWd = day);
+                                }
                                 await _pickTime(
                                   initialH: _weightH,
                                   initialM: _weightM,
@@ -754,7 +756,7 @@ class _SwitchRow extends StatelessWidget {
           Switch(
             value: value,
             onChanged: onChanged,
-            activeColor: _cAccent,
+            activeThumbColor: _cAccent,
             activeTrackColor: _cAccent.withOpacity(0.3),
           ),
         ],

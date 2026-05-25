@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/finesse_brand.dart';
 import '../../theme/finesse_theme.dart';
+import '../../widgets/finesse_screen_chrome.dart';
 
 bool finesseStaffHubEligible(String? role) {
   final r = (role ?? "").trim().toLowerCase();
@@ -159,3 +160,77 @@ Decoration adminPanelDecoration(BuildContext context) {
 }
 
 Color adminScaffoldBg(BuildContext context) => FinesseTheme.scaffoldBg(context);
+
+String staffHubSubtitle(String role) {
+  switch (role.trim().toLowerCase()) {
+    case 'admin':
+      return 'Overview, members & full catalog';
+    case 'coach':
+      return 'Members & exercise library';
+    case 'nutritionist':
+      return 'Members, meals & food categories';
+    default:
+      return 'Staff workspace';
+  }
+}
+
+/// Gradient app bar shared by admin / coach / nutritionist hubs.
+PreferredSizeWidget staffHubAppBar(
+  BuildContext context, {
+  required String viewerRole,
+  List<Widget>? actions,
+}) {
+  final label = finesseStaffRoleLabel(viewerRole);
+  return AppBar(
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    backgroundColor: Colors.transparent,
+    foregroundColor: Colors.white,
+    flexibleSpace: Container(
+      decoration: FinesseScreenChrome.heroAppBarDecoration(context),
+    ),
+    title: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '$label workspace',
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+            letterSpacing: -0.3,
+          ),
+        ),
+        Text(
+          staffHubSubtitle(viewerRole),
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w500,
+            color: Colors.white.withValues(alpha: 0.78),
+          ),
+        ),
+      ],
+    ),
+    actions: actions,
+  );
+}
+
+/// Inner tab hero (Overview, Members, …) — matches home / auth chrome.
+SliverAppBar staffPaneSliverAppBar(
+  BuildContext context, {
+  required String title,
+  List<Widget>? actions,
+  bool pinned = true,
+}) {
+  return SliverAppBar(
+    pinned: pinned,
+    elevation: 0,
+    scrolledUnderElevation: 0,
+    backgroundColor: Colors.transparent,
+    foregroundColor: Colors.white,
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+    flexibleSpace: Container(
+      decoration: FinesseScreenChrome.heroAppBarDecoration(context),
+    ),
+    actions: actions,
+  );
+}

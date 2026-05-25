@@ -189,8 +189,9 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
     final age = int.tryParse(_ageCtrl.text.trim());
     final h = double.tryParse(_heightCtrl.text.trim());
     final w = double.tryParse(_weightCtrl.text.trim());
-    if (age == null || age < 10 || age > 120)
+    if (age == null || age < 10 || age > 120) {
       return 'Enter a valid age (10–120).';
+    }
     if (h == null || h < 80 || h > 250) return 'Enter height in cm (80–250).';
     if (w == null || w < 25 || w > 350) return 'Enter weight in kg (25–350).';
     return null;
@@ -503,8 +504,9 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
                       firstDate: now.add(const Duration(days: 21)),
                       lastDate: now.add(const Duration(days: 730)),
                     );
-                    if (picked != null)
+                    if (picked != null) {
                       setState(() => _goalTargetDate = picked);
+                    }
                   },
                   onClear: _goalTargetDate != null
                       ? () => setState(() => _goalTargetDate = null)

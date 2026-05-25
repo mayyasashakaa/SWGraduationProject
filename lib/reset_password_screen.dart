@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'dart:convert' show jsonEncode, jsonDecode;
 import 'package:http/http.dart' as http;
-import 'package:flutter/foundation.dart';
 import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
 import '../widgets/finesse_navy_backdrop.dart';

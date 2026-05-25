@@ -236,7 +236,7 @@ class _FitnessBackgroundState extends State<FitnessBackground>
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedBuilder(
       animation: _ctrl,
-      builder: (_, __) => CustomPaint(
+      builder: (_, _) => CustomPaint(
         painter: _FitnessBgPainter(
           isDark: isDark,
           animValue: widget.animate ? _ctrl.value : 0,

@@ -88,6 +88,20 @@ class SupportChatApi {
     );
     _throwIfBad(res);
   }
+
+  /// Creates (or reuses) a Jitsi video room and posts the join link in chat.
+  static Future<Map<String, dynamic>> createVideoCall(
+    String token,
+    int threadId, {
+    bool forceNew = false,
+  }) async {
+    final uri = Uri.parse(
+      "${_base()}/threads/$threadId/video-call",
+    ).replace(queryParameters: forceNew ? {'new': '1'} : null);
+    final res = await http.post(uri, headers: _headers(token));
+    _throwIfBad(res);
+    return Map<String, dynamic>.from(_decode(res) as Map);
+  }
 }
 
 class SupportChatApiException implements Exception {
