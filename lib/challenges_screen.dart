@@ -82,6 +82,8 @@ class _ChallengesScreenState extends State<ChallengesScreen>
   bool _loading = true;
   String? _error;
   final Set<int> _joining = {};
+  final Set<int> _leaving = {};
+  final Set<int> _checkingIn = {};
 
   late final AnimationController _fadeCtrl;
   late final Animation<double> _fadeAnim;
@@ -144,6 +146,14 @@ class _ChallengesScreenState extends State<ChallengesScreen>
   bool _isActive(Map<String, dynamic> row) =>
       (row['status']?.toString() ?? '') == 'active';
 
+  bool _isCompleted(Map<String, dynamic> row) =>
+      (row['status']?.toString() ?? '') == 'completed' ||
+      ((row['progress_percentage'] is num
+              ? (row['progress_percentage'] as num).toInt()
+              : int.tryParse(row['progress_percentage']?.toString() ?? '') ??
+                    0) >=
+          100);
+
   Future<void> _join(int id) async {
     setState(() => _joining.add(id));
     final ok = await FitnessContentService.joinChallenge(widget.token, id);
@@ -159,6 +169,60 @@ class _ChallengesScreenState extends State<ChallengesScreen>
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Could not join. Try again.')),
+      );
+    }
+  }
+
+  Future<void> _leave(int id) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Leave challenge?'),
+        content: const Text('You can join again later from Discover.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Leave'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    setState(() => _leaving.add(id));
+    final ok = await FitnessContentService.leaveChallenge(widget.token, id);
+    if (!mounted) return;
+    setState(() => _leaving.remove(id));
+    if (ok) {
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Challenge removed')));
+      }
+    }
+  }
+
+  Future<void> _checkIn(int id) async {
+    setState(() => _checkingIn.add(id));
+    final out = await FitnessContentService.checkInChallenge(widget.token, id);
+    if (!mounted) return;
+    setState(() => _checkingIn.remove(id));
+    await _load();
+    if (!mounted) return;
+    if (out != null) {
+      final st = out['status']?.toString() ?? '';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            st == 'completed'
+                ? 'Challenge completed — great job! 🎉'
+                : 'Progress updated (+15%)',
+          ),
+        ),
       );
     }
   }
@@ -206,6 +270,12 @@ class _ChallengesScreenState extends State<ChallengesScreen>
                             hPad: hPad,
                             mine: (_data?['mine'] as List?) ?? [],
                             isActive: _isActive,
+                            isCompleted: _isCompleted,
+                            leaving: _leaving,
+                            checkingIn: _checkingIn,
+                            onLeave: _leave,
+                            onCheckIn: _checkIn,
+                            onRefresh: _load,
                           ),
                         ],
                       ),
@@ -382,12 +452,24 @@ class _MyChallengesTab extends StatelessWidget {
   final double hPad;
   final List mine;
   final bool Function(Map<String, dynamic>) isActive;
+  final bool Function(Map<String, dynamic>) isCompleted;
+  final Set<int> leaving;
+  final Set<int> checkingIn;
+  final void Function(int) onLeave;
+  final void Function(int) onCheckIn;
+  final Future<void> Function() onRefresh;
 
   const _MyChallengesTab({
     required this.palette,
     required this.hPad,
     required this.mine,
     required this.isActive,
+    required this.isCompleted,
+    required this.leaving,
+    required this.checkingIn,
+    required this.onLeave,
+    required this.onCheckIn,
+    required this.onRefresh,
   });
 
   @override
@@ -420,29 +502,47 @@ class _MyChallengesTab extends StatelessWidget {
         ),
       );
     }
-    return ListView.builder(
-      padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 40),
-      itemCount: mine.length,
-      itemBuilder: (_, i) {
-        final c = Map<String, dynamic>.from(mine[i] as Map);
-        final pct = c['progress_percentage'];
-        final prog =
-            (pct is num
-                    ? pct.toInt()
-                    : int.tryParse(pct?.toString() ?? '') ?? 0)
-                .clamp(0, 100);
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      color: _accentStart,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 40),
+        itemCount: mine.length,
+        itemBuilder: (_, i) {
+          final c = Map<String, dynamic>.from(mine[i] as Map);
+          final rawId = c['challenge_id'];
+          final id = rawId is num
+              ? rawId.toInt()
+              : int.tryParse(rawId?.toString() ?? '');
+          if (id == null) return const SizedBox.shrink();
 
-        return Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: _MyChallengeCard(
-            palette: p,
-            title: c['title']?.toString() ?? 'Challenge',
-            description: c['description']?.toString() ?? '',
-            progress: prog,
-            active: isActive(c),
-          ),
-        );
-      },
+          final pct = c['progress_percentage'];
+          final prog =
+              (pct is num
+                      ? pct.toInt()
+                      : int.tryParse(pct?.toString() ?? '') ?? 0)
+                  .clamp(0, 100);
+          final completed = isCompleted(c);
+          final active = isActive(c) && !completed;
+
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: _MyChallengeCard(
+              palette: p,
+              title: c['title']?.toString() ?? 'Challenge',
+              description: c['description']?.toString() ?? '',
+              progress: prog,
+              active: active,
+              completed: completed,
+              busyLeave: leaving.contains(id),
+              busyCheckIn: checkingIn.contains(id),
+              onCheckIn: active ? () => onCheckIn(id) : null,
+              onLeave: () => onLeave(id),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -606,6 +706,11 @@ class _MyChallengeCard extends StatelessWidget {
   final String description;
   final int progress;
   final bool active;
+  final bool completed;
+  final bool busyLeave;
+  final bool busyCheckIn;
+  final VoidCallback? onCheckIn;
+  final VoidCallback onLeave;
 
   const _MyChallengeCard({
     required this.palette,
@@ -613,6 +718,11 @@ class _MyChallengeCard extends StatelessWidget {
     required this.description,
     required this.progress,
     required this.active,
+    required this.completed,
+    required this.busyLeave,
+    required this.busyCheckIn,
+    this.onCheckIn,
+    required this.onLeave,
   });
 
   @override
@@ -671,7 +781,7 @@ class _MyChallengeCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              _StatusBadge(palette: p, active: active),
+              _StatusBadge(palette: p, active: active, completed: completed),
             ],
           ),
 
@@ -702,7 +812,7 @@ class _MyChallengeCard extends StatelessWidget {
                     tween: Tween(begin: 0, end: progress / 100.0),
                     duration: const Duration(milliseconds: 700),
                     curve: Curves.easeOut,
-                    builder: (_, v, _) => LinearProgressIndicator(
+                    builder: (_, v, __) => LinearProgressIndicator(
                       value: v,
                       minHeight: 8,
                       backgroundColor: p.divider,
@@ -715,13 +825,74 @@ class _MyChallengeCard extends StatelessWidget {
               Text(
                 '$progress%',
                 style: TextStyle(
-                  color: active ? _accentStart : p.textSecondary,
+                  color: completed
+                      ? _colorGreen
+                      : active
+                      ? _accentStart
+                      : p.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
               ),
             ],
           ),
+
+          if (active || completed) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                if (active && onCheckIn != null)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: busyCheckIn ? null : onCheckIn,
+                      icon: busyCheckIn
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.check_circle_outline, size: 18),
+                      label: const Text('Log today'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: _accentStart,
+                        side: BorderSide(
+                          color: _accentStart.withValues(alpha: 0.4),
+                        ),
+                      ),
+                    ),
+                  ),
+                if (active && onCheckIn != null) const SizedBox(width: 8),
+                TextButton(
+                  onPressed: busyLeave ? null : onLeave,
+                  child: busyLeave
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Text(
+                          'Leave',
+                          style: TextStyle(
+                            color: _colorRed.withValues(alpha: 0.9),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+            if (active)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  'Progress also updates when you log workouts, meals, water, or steps.',
+                  style: TextStyle(
+                    color: p.textCaption,
+                    fontSize: 11,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
@@ -733,13 +904,29 @@ class _MyChallengeCard extends StatelessWidget {
 class _StatusBadge extends StatelessWidget {
   final _Palette palette;
   final bool active;
+  final bool completed;
 
-  const _StatusBadge({required this.palette, required this.active});
+  const _StatusBadge({
+    required this.palette,
+    required this.active,
+    required this.completed,
+  });
 
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    final color = active ? _accentStart : p.textCaption;
+    final Color color;
+    final String label;
+    if (completed) {
+      color = _colorGreen;
+      label = 'DONE';
+    } else if (active) {
+      color = _accentStart;
+      label = 'ACTIVE';
+    } else {
+      color = p.textCaption;
+      label = 'PAUSED';
+    }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -753,7 +940,7 @@ class _StatusBadge extends StatelessWidget {
           Icon(Icons.circle, size: 6, color: color),
           const SizedBox(width: 5),
           Text(
-            active ? 'ACTIVE' : 'PAUSED',
+            label,
             style: TextStyle(
               color: color,
               fontSize: 10,

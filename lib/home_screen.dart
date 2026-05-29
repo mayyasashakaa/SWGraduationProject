@@ -29,6 +29,9 @@ import '../services/meal_intake_service.dart';
 import '../services/support_notification_service.dart';
 import '../services/steps_health_service.dart';
 import '../services/workout_generator_api.dart';
+import '../services/SubscriptionService.dart'
+    show SubscriptionService, SubscriptionStatus;
+import 'paywallScreen.dart';
 import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
 import '../widgets/meal_log_tile.dart';
@@ -357,12 +360,19 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _healthStepsSynced;
   _NavItem _activeNav = _NavItem.overview;
   bool _sidebarExpanded = true;
+  SubscriptionStatus? _subscription;
 
   @override
   void initState() {
     super.initState();
     _fetchDashboard();
+    _fetchSubscription();
     unawaited(SupportNotificationService.start(widget.token));
+  }
+
+  Future<void> _fetchSubscription() async {
+    final s = await SubscriptionService.fetch(widget.token);
+    if (mounted) setState(() => _subscription = s);
   }
 
   @override
@@ -706,13 +716,30 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (_) => ChallengesScreen(token: widget.token)),
     ).then((_) => _fetchDashboard());
-    void goAi() => Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            AiCoachScreen(token: widget.token, goalHint: _aiHint(rawGoal)),
-      ),
-    );
+    void goAi() {
+      if (_subscription?.isPro == true) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                AiCoachScreen(token: widget.token, goalHint: _aiHint(rawGoal)),
+          ),
+        );
+      } else {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => PaywallScreen(
+              token: widget.token,
+              blockedFeature: "AI Coach Chat",
+              onSuccess: _fetchSubscription,
+            ),
+            fullscreenDialog: true,
+          ),
+        );
+      }
+    }
+
     void goProfile() => Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => ProfileScreen(token: widget.token)),

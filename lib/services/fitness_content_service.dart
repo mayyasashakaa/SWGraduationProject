@@ -54,4 +54,32 @@ class FitnessContentService {
     );
     return res.statusCode == 200;
   }
+
+  static Future<bool> leaveChallenge(String token, int challengeId) async {
+    final res = await http.post(
+      Uri.parse("${fitnessApiBase()}/api/auth/leaveChallenge"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"challenge_id": challengeId}),
+    );
+    return res.statusCode == 200;
+  }
+
+  static Future<Map<String, dynamic>?> checkInChallenge(
+    String token,
+    int challengeId,
+  ) async {
+    final res = await http.post(
+      Uri.parse("${fitnessApiBase()}/api/auth/challengeCheckIn"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"challenge_id": challengeId}),
+    );
+    if (res.statusCode != 200) return null;
+    return Map<String, dynamic>.from(jsonDecode(res.body) as Map);
+  }
 }

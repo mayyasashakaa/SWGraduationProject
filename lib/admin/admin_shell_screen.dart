@@ -7,8 +7,423 @@ import 'admin_ui_shared.dart';
 import 'admin_user_detail_screen.dart';
 import 'staff_support_inbox_screen.dart';
 
-/// Staff hub: [viewerRole] `admin` = overview + members + full catalog; `coach` = members + exercises;
-/// `nutritionist` = members + meals & food categories.
+// ─── Accent (matches HomeScreen) ─────────────────────────────────────────────
+const _accentStart = Color(0xFF7C6EFA);
+const _accentEnd = Color(0xFF9B6EFA);
+
+// ─── Palette (identical to HomeScreen / SettingsScreen) ──────────────────────
+class _Palette {
+  final Color scaffold, appBar, card, divider, iconBg;
+  final Color textPrimary, textSecondary, textCaption;
+  final bool isDark;
+
+  const _Palette({
+    required this.scaffold,
+    required this.appBar,
+    required this.card,
+    required this.divider,
+    required this.iconBg,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textCaption,
+    required this.isDark,
+  });
+
+  factory _Palette.of(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return dark ? _Palette._dark() : _Palette._light();
+  }
+
+  factory _Palette._dark() => const _Palette(
+    scaffold: Color(0xFF0F0F14),
+    appBar: Color(0xFF0F0F14),
+    card: Color(0xFF1E1E2E),
+    divider: Color(0x0FFFFFFF),
+    iconBg: Color(0xFF252535),
+    textPrimary: Color(0xDEFFFFFF),
+    textSecondary: Color(0x99FFFFFF),
+    textCaption: Color(0x55FFFFFF),
+    isDark: true,
+  );
+
+  factory _Palette._light() => const _Palette(
+    scaffold: Color(0xFFF5F5F7),
+    appBar: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    divider: Color(0x14000000),
+    iconBg: Color(0xFFF0F0F5),
+    textPrimary: Color(0xFF111111),
+    textSecondary: Color(0x99000000),
+    textCaption: Color(0x55000000),
+    isDark: false,
+  );
+}
+
+// ─── Hover-aware tap widget (identical to HomeScreen) ────────────────────────
+class _Tappable extends StatefulWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final BorderRadius borderRadius;
+  final Color? hoverColor;
+
+  const _Tappable({
+    required this.child,
+    this.onTap,
+    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
+    this.hoverColor,
+  });
+
+  @override
+  State<_Tappable> createState() => _TappableState();
+}
+
+class _TappableState extends State<_Tappable>
+    with SingleTickerProviderStateMixin {
+  bool _hovered = false;
+  late final AnimationController _pressCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _pressCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 90),
+      lowerBound: 0.97,
+      upperBound: 1.0,
+      value: 1.0,
+    );
+  }
+
+  @override
+  void dispose() {
+    _pressCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hoverColor =
+        widget.hoverColor ?? _accentStart.withValues(alpha: 0.06);
+    return MouseRegion(
+      cursor: widget.onTap != null
+          ? SystemMouseCursors.click
+          : SystemMouseCursors.basic,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: ScaleTransition(
+        scale: _pressCtrl,
+        child: GestureDetector(
+          onTapDown: (_) => _pressCtrl.reverse(),
+          onTapUp: (_) {
+            _pressCtrl.forward();
+            widget.onTap?.call();
+          },
+          onTapCancel: () => _pressCtrl.forward(),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            decoration: BoxDecoration(
+              color: _hovered && widget.onTap != null
+                  ? hoverColor
+                  : Colors.transparent,
+              borderRadius: widget.borderRadius,
+            ),
+            child: widget.child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ─── Shared card decoration ───────────────────────────────────────────────────
+BoxDecoration _cardDeco(BuildContext context) {
+  final p = _Palette.of(context);
+  return BoxDecoration(
+    color: p.card,
+    borderRadius: BorderRadius.circular(20),
+    border: Border.all(color: p.divider, width: 0.5),
+    boxShadow: p.isDark
+        ? null
+        : [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 18,
+              offset: const Offset(0, 6),
+            ),
+          ],
+  );
+}
+
+// ─── Section header (mirrors HomeScreen's _SectionHeader) ────────────────────
+class _SectionHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  const _SectionHeader({
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    this.subtitle,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: iconColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 17, color: iconColor),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                title,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: p.textPrimary,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ),
+            if (actionLabel != null && onAction != null)
+              _Tappable(
+                onTap: onAction,
+                borderRadius: BorderRadius.circular(8),
+                hoverColor: iconColor.withValues(alpha: 0.08),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  child: Text(
+                    actionLabel!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: iconColor,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (subtitle != null) ...[
+          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.only(left: 35),
+            child: Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.35,
+                color: p.textCaption,
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// ─── Filled button ────────────────────────────────────────────────────────────
+class _FilledBtn extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  final bool compact;
+
+  const _FilledBtn({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+    this.compact = false,
+  });
+
+  @override
+  Widget build(BuildContext context) => _Tappable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    hoverColor: color.withValues(alpha: 0.15),
+    child: Container(
+      padding: EdgeInsets.symmetric(
+        vertical: compact ? 9 : 11,
+        horizontal: compact ? 14 : 16,
+      ),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: compact ? 16 : 18, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ─── Outline button ───────────────────────────────────────────────────────────
+class _OutlineBtn extends StatelessWidget {
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  const _OutlineBtn({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => _Tappable(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(12),
+    hoverColor: color.withValues(alpha: 0.08),
+    child: Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: color,
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ─── Loading / Error views ────────────────────────────────────────────────────
+class _LoadingView extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: p.iconBg,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const SizedBox(
+              width: 34,
+              height: 34,
+              child: CircularProgressIndicator(
+                strokeWidth: 3,
+                color: _accentStart,
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(
+            "Loading…",
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: p.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorBanner extends StatelessWidget {
+  final String message;
+  const _ErrorBanner({required this.message});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(
+          0xFFEF4444,
+        ).withValues(alpha: p.isDark ? 0.12 : 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: const Color(0xFFEF4444).withValues(alpha: 0.30),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.error_outline_rounded,
+            size: 18,
+            color: Color(0xFFEF4444),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: p.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ADMIN SHELL SCREEN
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Staff hub: [viewerRole] `admin` = overview + members + full catalog;
+/// `coach` = members + exercises; `nutritionist` = members + meals & food cats.
 class AdminShellScreen extends StatefulWidget {
   final String token;
   final String viewerRole;
@@ -30,9 +445,29 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   bool get _isAdmin => _vr == 'admin';
   bool get _isCoach => _vr == 'coach';
 
+  // ── role label + accent ───────────────────────────────────────────────────
+  String get _roleLabel {
+    if (_isAdmin) return "Admin Panel";
+    if (_isCoach) return "Coach Hub";
+    return "Nutrition Hub";
+  }
+
+  Color get _roleAccent {
+    if (_isAdmin) return _accentStart;
+    if (_isCoach) return const Color(0xFFF59E0B);
+    return const Color(0xFF10B981);
+  }
+
+  IconData get _roleIcon {
+    if (_isAdmin) return Icons.admin_panel_settings_rounded;
+    if (_isCoach) return Icons.fitness_center_rounded;
+    return Icons.restaurant_menu_rounded;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = _Palette.of(context);
+
     final stackChildren = _isAdmin
         ? <Widget>[
             _OverviewPane(token: widget.token),
@@ -49,188 +484,336 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
             _NutritionCatalogPane(token: widget.token),
           ];
 
-    final destinations = _isAdmin
-        ? const [
-            NavigationDestination(
-              icon: Icon(Icons.insights_outlined),
-              selectedIcon: Icon(Icons.insights_rounded),
-              label: "Overview",
+    final navItems = _isAdmin
+        ? [
+            _NavItem(
+              Icons.insights_rounded,
+              Icons.insights_outlined,
+              "Overview",
             ),
-            NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: "Members",
+            _NavItem(
+              Icons.people_rounded,
+              Icons.people_outline_rounded,
+              "Members",
             ),
-            NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2_rounded),
-              label: "Catalog",
+            _NavItem(
+              Icons.inventory_2_rounded,
+              Icons.inventory_2_outlined,
+              "Catalog",
             ),
           ]
         : _isCoach
-        ? const [
-            NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: "Members",
+        ? [
+            _NavItem(
+              Icons.people_rounded,
+              Icons.people_outline_rounded,
+              "Members",
             ),
-            NavigationDestination(
-              icon: Icon(Icons.fitness_center_outlined),
-              selectedIcon: Icon(Icons.fitness_center_rounded),
-              label: "Training",
+            _NavItem(
+              Icons.fitness_center_rounded,
+              Icons.fitness_center_outlined,
+              "Training",
             ),
           ]
-        : const [
-            NavigationDestination(
-              icon: Icon(Icons.people_outline_rounded),
-              selectedIcon: Icon(Icons.people_rounded),
-              label: "Members",
+        : [
+            _NavItem(
+              Icons.people_rounded,
+              Icons.people_outline_rounded,
+              "Members",
             ),
-            NavigationDestination(
-              icon: Icon(Icons.restaurant_menu_outlined),
-              selectedIcon: Icon(Icons.restaurant_menu_rounded),
-              label: "Nutrition",
+            _NavItem(
+              Icons.restaurant_menu_rounded,
+              Icons.restaurant_menu_outlined,
+              "Nutrition",
             ),
           ];
 
     return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      appBar: staffHubAppBar(
-        context,
-        viewerRole: _vr,
-        actions: [
-          IconButton(
-            tooltip: 'Support inbox',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => StaffSupportInboxScreen(
-                    token: widget.token,
-                    viewerRole: _vr,
-                  ),
-                ),
-              );
-            },
-            icon: const Icon(Icons.support_agent_rounded),
+      backgroundColor: p.scaffold,
+      // ── Top app bar ──────────────────────────────────────────────────────
+      appBar: PreferredSize(
+        preferredSize: const Size.fromHeight(64),
+        child: Container(
+          decoration: BoxDecoration(
+            color: p.appBar,
+            border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
           ),
-        ],
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                children: [
+                  // Role icon badge
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [
+                          _roleAccent,
+                          _roleAccent.withValues(alpha: 0.75),
+                        ],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                      borderRadius: BorderRadius.circular(12),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _roleAccent.withValues(alpha: 0.35),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Icon(_roleIcon, color: Colors.white, size: 20),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _roleLabel,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                            color: p.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          finesseStaffRoleLabel(_vr),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: p.textCaption,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  // Support inbox button
+                  _Tappable(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => StaffSupportInboxScreen(
+                          token: widget.token,
+                          viewerRole: _vr,
+                        ),
+                      ),
+                    ),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF06B6D4).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: const Color(
+                            0xFF06B6D4,
+                          ).withValues(alpha: 0.30),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.support_agent_rounded,
+                        color: Color(0xFF06B6D4),
+                        size: 18,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Back button
+                  _Tappable(
+                    onTap: () => Navigator.pop(context),
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: p.iconBg,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        color: p.textSecondary,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
       body: IndexedStack(
         index: _index.clamp(0, stackChildren.length - 1),
         children: stackChildren,
       ),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          height: 68,
-          indicatorColor: FinesseBrand.accent.withValues(alpha: 0.28),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return const TextStyle(fontWeight: FontWeight.w800, fontSize: 12);
-            }
-            return TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-              color: scheme.onSurfaceVariant,
+      // ── Bottom nav ───────────────────────────────────────────────────────
+      bottomNavigationBar: _AdminBottomNav(
+        palette: p,
+        items: navItems,
+        selectedIndex: _index.clamp(0, navItems.length - 1),
+        accentColor: _roleAccent,
+        onTap: (i) => setState(() => _index = i),
+      ),
+    );
+  }
+}
+
+// ─── Bottom nav ───────────────────────────────────────────────────────────────
+class _NavItem {
+  final IconData selectedIcon, icon;
+  final String label;
+  const _NavItem(this.selectedIcon, this.icon, this.label);
+}
+
+class _AdminBottomNav extends StatelessWidget {
+  final _Palette palette;
+  final List<_NavItem> items;
+  final int selectedIndex;
+  final Color accentColor;
+  final void Function(int) onTap;
+
+  const _AdminBottomNav({
+    required this.palette,
+    required this.items,
+    required this.selectedIndex,
+    required this.accentColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Container(
+      decoration: BoxDecoration(
+        color: p.appBar,
+        border: Border(top: BorderSide(color: p.divider, width: 0.5)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.08),
+            blurRadius: 16,
+            offset: const Offset(0, -4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: List.generate(items.length, (i) {
+            final item = items[i];
+            final sel = selectedIndex == i;
+            return Expanded(
+              child: _Tappable(
+                onTap: () => onTap(i),
+                borderRadius: BorderRadius.circular(0),
+                hoverColor: accentColor.withValues(alpha: 0.05),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: sel
+                              ? accentColor.withValues(alpha: 0.12)
+                              : Colors.transparent,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Icon(
+                          sel ? item.selectedIcon : item.icon,
+                          size: 22,
+                          color: sel ? accentColor : p.textCaption,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        item.label,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                          color: sel ? accentColor : p.textCaption,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             );
           }),
-        ),
-        child: NavigationBar(
-          selectedIndex: _index.clamp(0, destinations.length - 1),
-          onDestinationSelected: (i) => setState(() => _index = i),
-          backgroundColor: scheme.surfaceContainerHigh,
-          surfaceTintColor: Colors.transparent,
-          destinations: destinations,
         ),
       ),
     );
   }
 }
 
-/// Coach-only catalog: exercises.
-class _CoachCatalogPane extends StatelessWidget {
-  final String token;
-  const _CoachCatalogPane({required this.token});
+// ═══════════════════════════════════════════════════════════════════════════════
+// PANE WRAPPER — shared chrome for each pane's inner scroll view
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _PaneHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final List<Widget>? actions;
+
+  const _PaneHeader({
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    this.actions,
+  });
 
   @override
   Widget build(BuildContext context) {
-    return CustomScrollView(
-      slivers: [
-        staffPaneSliverAppBar(context, title: 'Exercises'),
-        SliverFillRemaining(child: _ExercisesListTab(token: token)),
-      ],
-    );
-  }
-}
-
-/// Nutritionist catalog: meals + food categories.
-class _NutritionCatalogPane extends StatefulWidget {
-  final String token;
-  const _NutritionCatalogPane({required this.token});
-
-  @override
-  State<_NutritionCatalogPane> createState() => _NutritionCatalogPaneState();
-}
-
-class _NutritionCatalogPaneState extends State<_NutritionCatalogPane>
-    with SingleTickerProviderStateMixin {
-  late TabController _tab;
-
-  @override
-  void initState() {
-    super.initState();
-    _tab = TabController(length: 2, vsync: this);
-  }
-
-  @override
-  void dispose() {
-    _tab.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Container(
-          decoration: FinesseScreenChrome.heroAppBarDecoration(context),
-          child: Material(
-            color: Colors.transparent,
-            child: TabBar(
-              controller: _tab,
-              labelStyle: const TextStyle(
+    final p = _Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: p.scaffold,
+        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
                 fontWeight: FontWeight.w800,
-                fontSize: 13,
+                letterSpacing: -0.3,
+                color: p.textPrimary,
               ),
-              unselectedLabelStyle: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 13,
-              ),
-              labelColor: Colors.white,
-              unselectedLabelColor: Colors.white60,
-              indicatorColor: FinesseBrand.accent,
-              indicatorWeight: 3,
-              tabs: const [
-                Tab(text: 'Meals'),
-                Tab(text: 'Food cats'),
-              ],
             ),
           ),
-        ),
-        Expanded(
-          child: TabBarView(
-            controller: _tab,
-            children: [
-              _MealsListTab(token: widget.token),
-              _FoodCatTab(token: widget.token),
-            ],
-          ),
-        ),
-      ],
+          if (actions != null) ...actions!,
+        ],
+      ),
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// OVERVIEW PANE
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _OverviewPane extends StatefulWidget {
   final String token;
@@ -280,196 +863,374 @@ class _OverviewPaneState extends State<_OverviewPane> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return CustomScrollView(
-      slivers: [
-        staffPaneSliverAppBar(
-          context,
+    final p = _Palette.of(context);
+    return Column(
+      children: [
+        _PaneHeader(
           title: 'Overview',
+          icon: Icons.insights_rounded,
+          iconColor: _accentStart,
           actions: [
-            IconButton(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
+            _Tappable(
+              onTap: _load,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.refresh_rounded,
+                  color: p.textSecondary,
+                  size: 18,
+                ),
+              ),
             ),
           ],
         ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate([
-              if (_err != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: scheme.errorContainer.withValues(alpha: 0.35),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(
-                        _err!,
-                        style: TextStyle(
-                          color: scheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (_loading)
-                const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(40),
-                    child: CircularProgressIndicator(),
-                  ),
-                )
-              else if (_stats != null) ...[
-                adminSectionHeader(
-                  context,
-                  title: "Key metrics",
-                  subtitle:
-                      "Totals from the live database · last 7 days for activity rows",
-                  icon: Icons.speed_rounded,
-                ),
-                LayoutBuilder(
-                  builder: (context, c) {
-                    final w = c.maxWidth;
-                    final cols = w >= 520 ? 2 : 2;
-                    final tileW = (w - 12) / cols;
-                    return Wrap(
-                      spacing: 12,
-                      runSpacing: 12,
-                      children: [
-                        SizedBox(
-                          width: tileW,
-                          child: adminKpiCard(
-                            context,
-                            icon: Icons.people_alt_rounded,
-                            value: "${_stats!["users"]}",
-                            title: "Registered users",
-                            hint: "All accounts in users",
-                          ),
-                        ),
-                        SizedBox(
-                          width: tileW,
-                          child: adminKpiCard(
-                            context,
-                            icon: Icons.verified_user_rounded,
-                            value: "${_stats!["admins"]}",
-                            title: "Admin seats",
-                            hint: "Users linked to an admin role",
-                          ),
-                        ),
-                        SizedBox(
-                          width: tileW,
-                          child: adminKpiCard(
-                            context,
-                            icon: Icons.restaurant_menu_rounded,
-                            value: "${_stats!["mealIntakeRowsLast7Days"]}",
-                            title: "Meal logs (7d)",
-                            hint: "Rows in meal_intake",
-                          ),
-                        ),
-                        SizedBox(
-                          width: tileW,
-                          child: adminKpiCard(
-                            context,
-                            icon: Icons.directions_walk_rounded,
-                            value: "${_stats!["dailyStepsRowsLast7Days"]}",
-                            title: "Steps rows (7d)",
-                            hint: "Rows in daily_steps",
-                          ),
-                        ),
+        Expanded(
+          child: RefreshIndicator(
+            color: _accentStart,
+            onRefresh: _load,
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+                  sliver: SliverList(
+                    delegate: SliverChildListDelegate([
+                      if (_err != null) ...[
+                        _ErrorBanner(message: _err!),
+                        const SizedBox(height: 16),
                       ],
-                    );
-                  },
-                ),
-                const SizedBox(height: 8),
-                adminSectionHeader(
-                  context,
-                  title: "Table inventory",
-                  subtitle:
-                      "Row counts per table · em dash (—) if the table is missing in this database",
-                  icon: Icons.table_chart_rounded,
-                ),
-                Material(
-                  color: scheme.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(20),
-                  child: Theme(
-                    data: Theme.of(
-                      context,
-                    ).copyWith(dividerColor: Colors.transparent),
-                    child: ExpansionTile(
-                      initiallyExpanded: false,
-                      shape: const RoundedRectangleBorder(),
-                      collapsedShape: const RoundedRectangleBorder(),
-                      tilePadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 4,
-                      ),
-                      title: Text(
-                        "Show ${_tableCountEntries(_stats!["tableCounts"]).length} tables",
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+                      if (_loading)
+                        _LoadingView()
+                      else if (_stats != null) ...[
+                        _SectionHeader(
+                          title: "Key metrics",
+                          icon: Icons.speed_rounded,
+                          iconColor: _accentStart,
+                          subtitle:
+                              "Totals from the live database · last 7 days for activity rows",
                         ),
-                      ),
-                      childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-                      children: _tableCountRows(
-                        context,
-                        _stats!["tableCounts"],
-                      ),
-                    ),
+                        const SizedBox(height: 14),
+                        _KpiGrid(stats: _stats!),
+                        const SizedBox(height: 22),
+                        _SectionHeader(
+                          title: "Table inventory",
+                          icon: Icons.table_chart_rounded,
+                          iconColor: const Color(0xFF6366F1),
+                          subtitle:
+                              "Row counts per table · em dash (—) if missing",
+                        ),
+                        const SizedBox(height: 12),
+                        _TableCountCard(tableCounts: _stats!["tableCounts"]),
+                      ],
+                    ]),
                   ),
                 ),
               ],
-            ]),
+            ),
           ),
         ),
       ],
     );
   }
+}
 
-  List<MapEntry<dynamic, dynamic>> _tableCountEntries(dynamic raw) {
-    if (raw is! Map) return [];
-    final entries = raw.entries.toList()
-      ..sort((a, b) => a.key.toString().compareTo(b.key.toString()));
-    return entries;
-  }
+// ─── KPI grid ─────────────────────────────────────────────────────────────────
+class _KpiGrid extends StatelessWidget {
+  final Map<String, dynamic> stats;
+  const _KpiGrid({required this.stats});
 
-  List<Widget> _tableCountRows(BuildContext context, dynamic raw) {
-    final scheme = Theme.of(context).colorScheme;
-    return _tableCountEntries(raw).map((e) {
-      final key = e.key.toString();
-      final v = e.value;
-      final s = v == null ? "—" : v.toString();
-      return ListTile(
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-        title: Text(
-          prettyTableLabel(key),
-          style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5),
-        ),
-        subtitle: Text(
-          key,
-          style: TextStyle(
-            fontSize: 11,
-            color: scheme.onSurfaceVariant.withValues(alpha: 0.85),
-          ),
-        ),
-        trailing: Text(
-          s,
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            fontFeatures: const [FontFeature.tabularFigures()],
-            color: v == null ? scheme.error : scheme.onSurface,
-          ),
-        ),
-      );
-    }).toList();
+  @override
+  Widget build(BuildContext context) {
+    final tiles = [
+      _KpiData(
+        icon: Icons.people_alt_rounded,
+        value: "${stats["users"]}",
+        title: "Registered users",
+        hint: "All accounts",
+        accent: _accentStart,
+      ),
+      _KpiData(
+        icon: Icons.verified_user_rounded,
+        value: "${stats["admins"]}",
+        title: "Admin seats",
+        hint: "Admin-role accounts",
+        accent: const Color(0xFF6366F1),
+      ),
+      _KpiData(
+        icon: Icons.restaurant_menu_rounded,
+        value: "${stats["mealIntakeRowsLast7Days"]}",
+        title: "Meal logs",
+        hint: "Last 7 days",
+        accent: const Color(0xFFEA580C),
+      ),
+      _KpiData(
+        icon: Icons.directions_walk_rounded,
+        value: "${stats["dailyStepsRowsLast7Days"]}",
+        title: "Steps rows",
+        hint: "Last 7 days",
+        accent: const Color(0xFF22C55E),
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (ctx, constraints) {
+        final cols = constraints.maxWidth >= 440 ? 2 : 2;
+        const gap = 12.0;
+        final w = (constraints.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: tiles
+              .map(
+                (t) => SizedBox(
+                  width: w,
+                  child: _KpiCard(data: t),
+                ),
+              )
+              .toList(),
+        );
+      },
+    );
   }
 }
+
+class _KpiData {
+  final IconData icon;
+  final String value, title, hint;
+  final Color accent;
+  const _KpiData({
+    required this.icon,
+    required this.value,
+    required this.title,
+    required this.hint,
+    required this.accent,
+  });
+}
+
+class _KpiCard extends StatelessWidget {
+  final _KpiData data;
+  const _KpiCard({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: data.accent.withValues(alpha: 0.22)),
+        boxShadow: p.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: data.accent.withValues(alpha: 0.09),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
+                ),
+              ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: data.accent.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(data.icon, size: 18, color: data.accent),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            data.value,
+            style: TextStyle(
+              fontSize: 28,
+              fontWeight: FontWeight.w900,
+              color: p.textPrimary,
+              letterSpacing: -0.8,
+              height: 1,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            data.title,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: p.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(data.hint, style: TextStyle(fontSize: 11, color: p.textCaption)),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Table count card ─────────────────────────────────────────────────────────
+class _TableCountCard extends StatefulWidget {
+  final dynamic tableCounts;
+  const _TableCountCard({required this.tableCounts});
+
+  @override
+  State<_TableCountCard> createState() => _TableCountCardState();
+}
+
+class _TableCountCardState extends State<_TableCountCard> {
+  bool _expanded = false;
+
+  List<MapEntry<dynamic, dynamic>> get _entries {
+    if (widget.tableCounts is! Map) return [];
+    final e = (widget.tableCounts as Map).entries.toList()
+      ..sort((a, b) => a.key.toString().compareTo(b.key.toString()));
+    return e;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    final entries = _entries;
+
+    return Container(
+      decoration: _cardDeco(context),
+      child: Column(
+        children: [
+          _Tappable(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(20),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.table_rows_rounded,
+                      size: 16,
+                      color: Color(0xFF6366F1),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      "${entries.length} tables",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: p.textPrimary,
+                      ),
+                    ),
+                  ),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 200),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: p.textCaption,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeInOut,
+            child: _expanded
+                ? Column(
+                    children: [
+                      Divider(height: 1, color: p.divider),
+                      ...entries.map((e) {
+                        final key = e.key.toString();
+                        final v = e.value;
+                        final s = v == null ? "—" : v.toString();
+                        final isMissing = v == null;
+                        return _Tappable(
+                          borderRadius: BorderRadius.circular(0),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 11,
+                            ),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        prettyTableLabel(key),
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.textPrimary,
+                                        ),
+                                      ),
+                                      Text(
+                                        key,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          color: p.textCaption,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isMissing
+                                        ? const Color(
+                                            0xFFEF4444,
+                                          ).withValues(alpha: 0.12)
+                                        : _accentStart.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    s,
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w800,
+                                      color: isMissing
+                                          ? const Color(0xFFEF4444)
+                                          : p.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                      const SizedBox(height: 8),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MEMBERS PANE
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _MembersPane extends StatefulWidget {
   final String token;
@@ -522,7 +1283,7 @@ class _MembersPaneState extends State<_MembersPane> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final p = _Palette.of(context);
     final q = _search.text.trim().toLowerCase();
     final filtered = q.isEmpty
         ? _users
@@ -538,259 +1299,340 @@ class _MembersPaneState extends State<_MembersPane> {
             return blob.contains(q);
           }).toList();
 
-    return CustomScrollView(
-      slivers: [
-        staffPaneSliverAppBar(
-          context,
+    return Column(
+      children: [
+        _PaneHeader(
           title: 'Members',
+          icon: Icons.people_rounded,
+          iconColor: const Color(0xFF6366F1),
           actions: [
-            IconButton(
-              onPressed: _load,
-              icon: const Icon(Icons.refresh_rounded),
+            _Tappable(
+              onTap: _load,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.refresh_rounded,
+                  color: p.textSecondary,
+                  size: 18,
+                ),
+              ),
             ),
           ],
         ),
-        if (_loading)
-          const SliverFillRemaining(
-            child: Center(child: CircularProgressIndicator()),
-          )
-        else if (_err != null)
-          SliverFillRemaining(child: Center(child: Text(_err!)))
-        else ...[
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-            sliver: SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  adminSectionHeader(
-                    context,
-                    title: "Directory",
-                    subtitle:
-                        "Search by name, email, id, goal, or role · tap a row for full profile & resets",
-                    icon: Icons.manage_search_rounded,
-                  ),
-                  TextField(
-                    controller: _search,
-                    decoration: InputDecoration(
-                      isDense: true,
-                      hintText: "Search members…",
-                      prefixIcon: const Icon(Icons.search_rounded),
-                      suffixIcon: q.isEmpty
-                          ? null
-                          : IconButton(
-                              tooltip: "Clear",
-                              icon: const Icon(Icons.close_rounded),
-                              onPressed: () {
-                                _search.clear();
-                              },
-                            ),
-                      filled: true,
-                      fillColor: scheme.surfaceContainerHighest.withValues(
-                        alpha: 0.45,
-                      ),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(
-                          color: scheme.outlineVariant.withValues(alpha: 0.5),
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(
-                          color: scheme.outlineVariant.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(16),
-                        borderSide: BorderSide(
-                          color: FinesseBrand.accent.withValues(alpha: 0.85),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    "${filtered.length} of ${_users.length} shown",
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-            sliver: SliverList(
-              delegate: SliverChildBuilderDelegate((context, i) {
-                final row = Map<String, dynamic>.from(filtered[i] as Map);
-                final id = (row["user_id"] as num?)?.toInt() ?? 0;
-                final name = row["name"]?.toString() ?? "?";
-                final email = row["email"]?.toString() ?? "";
-                final role = (row["role"]?.toString() ?? "user").toLowerCase();
-                final isAdmin = role == "admin";
-                final isStaffChip =
-                    isAdmin || role == "coach" || role == "nutritionist";
-                final initial = name.trim().isNotEmpty
-                    ? name.trim()[0].toUpperCase()
-                    : "?";
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: scheme.surfaceContainerLow,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                      side: BorderSide(
-                        color: scheme.outlineVariant.withValues(alpha: 0.4),
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => AdminUserDetailScreen(
-                              token: widget.token,
-                              userId: id,
-                              viewerRole: widget.viewerRole,
-                            ),
+        Expanded(
+          child: _loading
+              ? _LoadingView()
+              : Column(
+                  children: [
+                    // Search bar
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (_err != null) ...[
+                            _ErrorBanner(message: _err!),
+                            const SizedBox(height: 12),
+                          ],
+                          _SectionHeader(
+                            title: "Directory",
+                            icon: Icons.manage_search_rounded,
+                            iconColor: const Color(0xFF6366F1),
+                            subtitle:
+                                "Search by name, email, id, goal, or role · tap a row for full profile",
                           ),
-                        );
-                        _load();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 12,
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 26,
-                              backgroundColor: FinesseBrand.accent.withValues(
-                                alpha: 0.22,
-                              ),
-                              foregroundColor: FinesseBrand.accent,
-                              child: Text(
-                                initial,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 18,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 14),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    name,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 15,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    email,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      color: scheme.onSurfaceVariant,
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Wrap(
-                                    spacing: 6,
-                                    runSpacing: 4,
-                                    children: [
-                                      Chip(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
+                          const SizedBox(height: 12),
+                          // Search field styled to match palette
+                          Container(
+                            decoration: BoxDecoration(
+                              color: p.card,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: p.divider),
+                              boxShadow: p.isDark
+                                  ? null
+                                  : [
+                                      BoxShadow(
+                                        color: Colors.black.withValues(
+                                          alpha: 0.04,
                                         ),
-                                        label: Text(
-                                          "ID $id",
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                        backgroundColor: scheme
-                                            .surfaceContainerHighest
-                                            .withValues(alpha: 0.6),
-                                        side: BorderSide.none,
-                                      ),
-                                      Chip(
-                                        visualDensity: VisualDensity.compact,
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 4,
-                                        ),
-                                        avatar: Icon(
-                                          isStaffChip
-                                              ? (isAdmin
-                                                    ? Icons.shield_rounded
-                                                    : role == "coach"
-                                                    ? Icons
-                                                          .fitness_center_rounded
-                                                    : Icons
-                                                          .restaurant_menu_rounded)
-                                              : Icons.person_rounded,
-                                          size: 16,
-                                          color: isStaffChip
-                                              ? scheme.primary
-                                              : scheme.onSurfaceVariant,
-                                        ),
-                                        label: Text(
-                                          finesseStaffRoleLabel(role),
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w800,
-                                            color: isStaffChip
-                                                ? scheme.primary
-                                                : scheme.onSurface,
-                                          ),
-                                        ),
-                                        backgroundColor: isStaffChip
-                                            ? scheme.primaryContainer
-                                                  .withValues(alpha: 0.55)
-                                            : scheme.surfaceContainerHighest
-                                                  .withValues(alpha: 0.5),
-                                        side: BorderSide.none,
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
                                       ),
                                     ],
-                                  ),
-                                ],
+                            ),
+                            child: TextField(
+                              controller: _search,
+                              style: TextStyle(
+                                color: p.textPrimary,
+                                fontSize: 14,
+                              ),
+                              decoration: InputDecoration(
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  vertical: 13,
+                                  horizontal: 16,
+                                ),
+                                hintText: "Search members…",
+                                hintStyle: TextStyle(
+                                  color: p.textCaption,
+                                  fontSize: 14,
+                                ),
+                                prefixIcon: Icon(
+                                  Icons.search_rounded,
+                                  color: p.textCaption,
+                                  size: 20,
+                                ),
+                                suffixIcon: q.isEmpty
+                                    ? null
+                                    : _Tappable(
+                                        onTap: _search.clear,
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Icon(
+                                          Icons.close_rounded,
+                                          color: p.textCaption,
+                                          size: 18,
+                                        ),
+                                      ),
+                                border: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                enabledBorder: InputBorder.none,
                               ),
                             ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            "${filtered.length} of ${_users.length} members",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: p.textCaption,
                             ),
-                          ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
+                      ),
+                    ),
+                    // List
+                    Expanded(
+                      child: RefreshIndicator(
+                        color: _accentStart,
+                        onRefresh: _load,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          itemCount: filtered.length,
+                          itemBuilder: (ctx, i) {
+                            final row = Map<String, dynamic>.from(
+                              filtered[i] as Map,
+                            );
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 10),
+                              child: _MemberTile(
+                                row: row,
+                                token: widget.token,
+                                viewerRole: widget.viewerRole,
+                                onRefresh: _load,
+                              ),
+                            );
+                          },
                         ),
                       ),
                     ),
-                  ),
-                );
-              }, childCount: filtered.length),
-            ),
-          ),
-        ],
+                  ],
+                ),
+        ),
       ],
     );
   }
 }
+
+// ─── Member tile ──────────────────────────────────────────────────────────────
+class _MemberTile extends StatelessWidget {
+  final Map<String, dynamic> row;
+  final String token, viewerRole;
+  final VoidCallback onRefresh;
+
+  const _MemberTile({
+    required this.row,
+    required this.token,
+    required this.viewerRole,
+    required this.onRefresh,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    final id = (row["user_id"] as num?)?.toInt() ?? 0;
+    final name = row["name"]?.toString() ?? "?";
+    final email = row["email"]?.toString() ?? "";
+    final role = (row["role"]?.toString() ?? "user").toLowerCase();
+    final isAdmin = role == "admin";
+    final isStaff = isAdmin || role == "coach" || role == "nutritionist";
+    final initial = name.trim().isNotEmpty ? name.trim()[0].toUpperCase() : "?";
+
+    Color roleAccentColor = p.textCaption;
+    Color roleBgColor = p.iconBg;
+    IconData roleIcon = Icons.person_rounded;
+    if (isAdmin) {
+      roleAccentColor = _accentStart;
+      roleBgColor = _accentStart.withValues(alpha: 0.12);
+      roleIcon = Icons.shield_rounded;
+    } else if (role == "coach") {
+      roleAccentColor = const Color(0xFFF59E0B);
+      roleBgColor = const Color(0xFFF59E0B).withValues(alpha: 0.12);
+      roleIcon = Icons.fitness_center_rounded;
+    } else if (role == "nutritionist") {
+      roleAccentColor = const Color(0xFF10B981);
+      roleBgColor = const Color(0xFF10B981).withValues(alpha: 0.12);
+      roleIcon = Icons.restaurant_menu_rounded;
+    }
+
+    return _Tappable(
+      onTap: () async {
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => AdminUserDetailScreen(
+              token: token,
+              userId: id,
+              viewerRole: viewerRole,
+            ),
+          ),
+        );
+        onRefresh();
+      },
+      borderRadius: BorderRadius.circular(18),
+      hoverColor: _accentStart.withValues(alpha: 0.04),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: p.divider, width: 0.5),
+          boxShadow: p.isDark
+              ? null
+              : [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.04),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+        ),
+        child: Row(
+          children: [
+            // Avatar
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: _accentStart.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Center(
+                child: Text(
+                  initial,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18,
+                    color: _accentStart,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 14),
+            // Info
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                      color: p.textPrimary,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    email,
+                    style: TextStyle(fontSize: 12, color: p.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 7),
+                  Row(
+                    children: [
+                      // ID badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.iconBg,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          "ID $id",
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                            color: p.textCaption,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      // Role badge
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: roleBgColor,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(roleIcon, size: 11, color: roleAccentColor),
+                            const SizedBox(width: 4),
+                            Text(
+                              finesseStaffRoleLabel(role),
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w800,
+                                color: roleAccentColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Icon(Icons.chevron_right_rounded, color: p.textCaption, size: 20),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LIBRARY PANE (admin full catalog)
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _LibraryPane extends StatefulWidget {
   final String token;
@@ -818,16 +1660,23 @@ class _LibraryPaneState extends State<_LibraryPane>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Container(
-            decoration: FinesseScreenChrome.heroAppBarDecoration(context),
-            child: Material(
-              color: Colors.transparent,
-              child: TabBar(
+    final p = _Palette.of(context);
+    return Column(
+      children: [
+        // Pane header with tabs
+        Container(
+          decoration: BoxDecoration(
+            color: p.appBar,
+            border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+          ),
+          child: Column(
+            children: [
+              _PaneHeader(
+                title: 'Content Library',
+                icon: Icons.inventory_2_rounded,
+                iconColor: _accentStart,
+              ),
+              TabBar(
                 controller: _tab,
                 isScrollable: true,
                 tabAlignment: TabAlignment.start,
@@ -839,11 +1688,15 @@ class _LibraryPaneState extends State<_LibraryPane>
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: Colors.white60,
-                indicatorColor: FinesseBrand.accent,
+                labelColor: _accentStart,
+                unselectedLabelColor: p.isDark
+                    ? const Color(0x66FFFFFF)
+                    : const Color(0x66000000),
+                indicatorColor: _accentStart,
                 indicatorWeight: 3,
-                splashBorderRadius: BorderRadius.circular(12),
+                indicatorSize: TabBarIndicatorSize.label,
+                splashBorderRadius: BorderRadius.circular(10),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
                 tabs: const [
                   Tab(text: "Meals"),
                   Tab(text: "Exercises"),
@@ -852,18 +1705,222 @@ class _LibraryPaneState extends State<_LibraryPane>
                   Tab(text: "Assign"),
                 ],
               ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tab,
+            children: [
+              _MealsListTab(token: widget.token),
+              _ExercisesListTab(token: widget.token),
+              _ChallengesListTab(token: widget.token),
+              _FoodCatTab(token: widget.token),
+              _AssignTab(token: widget.token),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// COACH CATALOG PANE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _CoachCatalogPane extends StatelessWidget {
+  final String token;
+  const _CoachCatalogPane({required this.token});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _PaneHeader(
+          title: 'Exercises',
+          icon: Icons.fitness_center_rounded,
+          iconColor: const Color(0xFFF59E0B),
+        ),
+        Expanded(child: _ExercisesListTab(token: token)),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// NUTRITION CATALOG PANE
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _NutritionCatalogPane extends StatefulWidget {
+  final String token;
+  const _NutritionCatalogPane({required this.token});
+
+  @override
+  State<_NutritionCatalogPane> createState() => _NutritionCatalogPaneState();
+}
+
+class _NutritionCatalogPaneState extends State<_NutritionCatalogPane>
+    with SingleTickerProviderStateMixin {
+  late TabController _tab;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = TabController(length: 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Column(
+      children: [
+        Container(
+          decoration: BoxDecoration(
+            color: p.appBar,
+            border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+          ),
+          child: Column(
+            children: [
+              _PaneHeader(
+                title: 'Nutrition Library',
+                icon: Icons.restaurant_menu_rounded,
+                iconColor: const Color(0xFF10B981),
+              ),
+              TabBar(
+                controller: _tab,
+                labelStyle: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 13,
+                ),
+                labelColor: const Color(0xFF10B981),
+                unselectedLabelColor: p.isDark
+                    ? const Color(0x66FFFFFF)
+                    : const Color(0x66000000),
+                indicatorColor: const Color(0xFF10B981),
+                indicatorWeight: 3,
+                indicatorSize: TabBarIndicatorSize.label,
+                tabs: const [
+                  Tab(text: 'Meals'),
+                  Tab(text: 'Food cats'),
+                ],
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: TabBarView(
+            controller: _tab,
+            children: [
+              _MealsListTab(token: widget.token),
+              _FoodCatTab(token: widget.token),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SHARED: catalog list template
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/// Generic list item for catalog tabs — consistent card style.
+class _CatalogTile extends StatelessWidget {
+  final String title, subtitle;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onDelete;
+
+  const _CatalogTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.divider, width: 0.5),
+        boxShadow: p.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 11, color: p.textCaption),
+                ),
+              ],
             ),
           ),
-          Expanded(
-            child: TabBarView(
-              controller: _tab,
-              children: [
-                _MealsListTab(token: widget.token),
-                _ExercisesListTab(token: widget.token),
-                _ChallengesListTab(token: widget.token),
-                _FoodCatTab(token: widget.token),
-                _AssignTab(token: widget.token),
-              ],
+          _Tappable(
+            onTap: onDelete,
+            borderRadius: BorderRadius.circular(8),
+            hoverColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: Color(0xFFEF4444),
+              ),
             ),
           ),
         ],
@@ -871,6 +1928,139 @@ class _LibraryPaneState extends State<_LibraryPane>
     );
   }
 }
+
+// ─── FAB styled to match accent ───────────────────────────────────────────────
+Widget _accentFab({
+  required BuildContext context,
+  required VoidCallback onPressed,
+  required IconData icon,
+  required String label,
+  Color color = _accentStart,
+}) {
+  return _Tappable(
+    onTap: onPressed,
+    borderRadius: BorderRadius.circular(16),
+    hoverColor: color.withValues(alpha: 0.15),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color, color.withValues(alpha: 0.80)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.40),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 18),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ─── Confirm delete dialog ────────────────────────────────────────────────────
+Future<bool> _confirmDelete(
+  BuildContext context, {
+  required String title,
+  required String content,
+}) async {
+  final p = _Palette.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: p.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  content,
+                  style: TextStyle(fontSize: 13, color: p.textSecondary),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _OutlineBtn(
+                        label: "Cancel",
+                        icon: Icons.close_rounded,
+                        color: p.isDark
+                            ? const Color(0x99FFFFFF)
+                            : const Color(0x99000000),
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _FilledBtn(
+                        label: "Delete",
+                        icon: Icons.delete_rounded,
+                        color: const Color(0xFFEF4444),
+                        onTap: () => Navigator.pop(ctx, true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ) ??
+      false;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MEALS LIST TAB
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _MealsListTab extends StatefulWidget {
   final String token;
@@ -907,34 +2097,28 @@ class _MealsListTabState extends State<_MealsListTab> {
   Future<void> _add() async {
     final nameCtrl = TextEditingController();
     final calCtrl = TextEditingController(text: "300");
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("New meal"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameCtrl,
-              decoration: const InputDecoration(labelText: "Name"),
-            ),
-            TextField(
-              controller: calCtrl,
-              decoration: const InputDecoration(labelText: "Calories"),
-              keyboardType: TextInputType.number,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
+      builder: (ctx) => _InputDialog(
+        palette: p,
+        title: "New meal",
+        icon: Icons.restaurant_menu_rounded,
+        iconColor: const Color(0xFFEA580C),
+        fields: [
+          _DialogField(
+            controller: nameCtrl,
+            label: "Name",
+            hint: "e.g. Grilled chicken",
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Create"),
+          _DialogField(
+            controller: calCtrl,
+            label: "Calories",
+            hint: "kcal",
+            keyboardType: TextInputType.number,
           ),
         ],
+        confirmLabel: "Create",
       ),
     );
     if (ok != true || !mounted) return;
@@ -953,49 +2137,33 @@ class _MealsListTabState extends State<_MealsListTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text("Meal"),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _rows.length,
-          itemBuilder: (_, i) {
-            final m = Map<String, dynamic>.from(_rows[i] as Map);
-            final id = (m["meal_id"] as num?)?.toInt() ?? 0;
-            final name = m["name"]?.toString() ?? "?";
-            final cal = m["calories"]?.toString() ?? "";
-            return ListTile(
-              title: Text(name),
-              subtitle: Text("id $id · $cal kcal"),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
+    if (_loading) return _LoadingView();
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _accentStart,
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: _rows.length,
+            itemBuilder: (_, i) {
+              final m = Map<String, dynamic>.from(_rows[i] as Map);
+              final id = (m["meal_id"] as num?)?.toInt() ?? 0;
+              final name = m["name"]?.toString() ?? "?";
+              final cal = m["calories"]?.toString() ?? "0";
+              return _CatalogTile(
+                title: name,
+                subtitle: "id $id · $cal kcal",
+                icon: Icons.lunch_dining_rounded,
+                accent: const Color(0xFFEA580C),
+                onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text("Delete meal?"),
-                      content: Text(name),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text("Cancel"),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text("Delete"),
-                        ),
-                      ],
-                    ),
+                  final c = await _confirmDelete(
+                    context,
+                    title: "Delete meal?",
+                    content: name,
                   );
-                  if (c == true) {
+                  if (c) {
                     try {
                       await AdminApiService.deleteMeal(widget.token, id);
                       _load();
@@ -1007,14 +2175,29 @@ class _MealsListTabState extends State<_MealsListTab> {
                     }
                   }
                 },
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
+        Positioned(
+          bottom: 20,
+          right: 16,
+          child: _accentFab(
+            context: context,
+            onPressed: _add,
+            icon: Icons.add_rounded,
+            label: "Add meal",
+            color: const Color(0xFFEA580C),
+          ),
+        ),
+      ],
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// EXERCISES LIST TAB
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _ExercisesListTab extends StatefulWidget {
   final String token;
@@ -1050,24 +2233,22 @@ class _ExercisesListTabState extends State<_ExercisesListTab> {
 
   Future<void> _add() async {
     final nameCtrl = TextEditingController();
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("New exercise"),
-        content: TextField(
-          controller: nameCtrl,
-          decoration: const InputDecoration(labelText: "Name"),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Create"),
+      builder: (ctx) => _InputDialog(
+        palette: p,
+        title: "New exercise",
+        icon: Icons.fitness_center_rounded,
+        iconColor: const Color(0xFFF59E0B),
+        fields: [
+          _DialogField(
+            controller: nameCtrl,
+            label: "Exercise name",
+            hint: "e.g. Romanian deadlift",
           ),
         ],
+        confirmLabel: "Create",
       ),
     );
     if (ok != true || !mounted) return;
@@ -1085,49 +2266,35 @@ class _ExercisesListTabState extends State<_ExercisesListTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text("Exercise"),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _rows.length,
-          itemBuilder: (_, i) {
-            final m = Map<String, dynamic>.from(_rows[i] as Map);
-            final id = (m["exercise_id"] as num?)?.toInt() ?? 0;
-            final name =
-                m["name"]?.toString() ?? m["exercise_name"]?.toString() ?? "?";
-            return ListTile(
-              title: Text(name),
-              subtitle: Text("id $id"),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
+    if (_loading) return _LoadingView();
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _accentStart,
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: _rows.length,
+            itemBuilder: (_, i) {
+              final m = Map<String, dynamic>.from(_rows[i] as Map);
+              final id = (m["exercise_id"] as num?)?.toInt() ?? 0;
+              final name =
+                  m["name"]?.toString() ??
+                  m["exercise_name"]?.toString() ??
+                  "?";
+              return _CatalogTile(
+                title: name,
+                subtitle: "id $id",
+                icon: Icons.fitness_center_rounded,
+                accent: const Color(0xFFF59E0B),
+                onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text("Delete exercise?"),
-                      content: Text(name),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text("Cancel"),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text("Delete"),
-                        ),
-                      ],
-                    ),
+                  final c = await _confirmDelete(
+                    context,
+                    title: "Delete exercise?",
+                    content: name,
                   );
-                  if (c == true) {
+                  if (c) {
                     try {
                       await AdminApiService.deleteExercise(widget.token, id);
                       _load();
@@ -1139,14 +2306,29 @@ class _ExercisesListTabState extends State<_ExercisesListTab> {
                     }
                   }
                 },
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
+        Positioned(
+          bottom: 20,
+          right: 16,
+          child: _accentFab(
+            context: context,
+            onPressed: _add,
+            icon: Icons.add_rounded,
+            label: "Add exercise",
+            color: const Color(0xFFF59E0B),
+          ),
+        ),
+      ],
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// CHALLENGES LIST TAB
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _ChallengesListTab extends StatefulWidget {
   final String token;
@@ -1183,34 +2365,28 @@ class _ChallengesListTabState extends State<_ChallengesListTab> {
   Future<void> _add() async {
     final tCtrl = TextEditingController();
     final dCtrl = TextEditingController(text: "30");
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("New challenge"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: tCtrl,
-              decoration: const InputDecoration(labelText: "Title"),
-            ),
-            TextField(
-              controller: dCtrl,
-              decoration: const InputDecoration(labelText: "Duration days"),
-              keyboardType: TextInputType.number,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
+      builder: (ctx) => _InputDialog(
+        palette: p,
+        title: "New challenge",
+        icon: Icons.emoji_events_rounded,
+        iconColor: const Color(0xFFEAB308),
+        fields: [
+          _DialogField(
+            controller: tCtrl,
+            label: "Title",
+            hint: "e.g. 30-day streak",
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Create"),
+          _DialogField(
+            controller: dCtrl,
+            label: "Duration (days)",
+            hint: "30",
+            keyboardType: TextInputType.number,
           ),
         ],
+        confirmLabel: "Create",
       ),
     );
     if (ok != true || !mounted) return;
@@ -1229,48 +2405,32 @@ class _ChallengesListTabState extends State<_ChallengesListTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text("Challenge"),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _rows.length,
-          itemBuilder: (_, i) {
-            final m = Map<String, dynamic>.from(_rows[i] as Map);
-            final id = (m["challenge_id"] as num?)?.toInt() ?? 0;
-            final title = m["title"]?.toString() ?? "?";
-            return ListTile(
-              title: Text(title),
-              subtitle: Text("id $id"),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
+    if (_loading) return _LoadingView();
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _accentStart,
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: _rows.length,
+            itemBuilder: (_, i) {
+              final m = Map<String, dynamic>.from(_rows[i] as Map);
+              final id = (m["challenge_id"] as num?)?.toInt() ?? 0;
+              final title = m["title"]?.toString() ?? "?";
+              return _CatalogTile(
+                title: title,
+                subtitle: "id $id",
+                icon: Icons.emoji_events_rounded,
+                accent: const Color(0xFFEAB308),
+                onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text("Delete challenge?"),
-                      content: Text(title),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text("Cancel"),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text("Delete"),
-                        ),
-                      ],
-                    ),
+                  final c = await _confirmDelete(
+                    context,
+                    title: "Delete challenge?",
+                    content: title,
                   );
-                  if (c == true) {
+                  if (c) {
                     try {
                       await AdminApiService.deleteChallenge(widget.token, id);
                       _load();
@@ -1282,14 +2442,29 @@ class _ChallengesListTabState extends State<_ChallengesListTab> {
                     }
                   }
                 },
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
+        Positioned(
+          bottom: 20,
+          right: 16,
+          child: _accentFab(
+            context: context,
+            onPressed: _add,
+            icon: Icons.add_rounded,
+            label: "Add challenge",
+            color: const Color(0xFFEAB308),
+          ),
+        ),
+      ],
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FOOD CATEGORIES TAB
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _FoodCatTab extends StatefulWidget {
   final String token;
@@ -1325,24 +2500,22 @@ class _FoodCatTabState extends State<_FoodCatTab> {
 
   Future<void> _add() async {
     final c = TextEditingController();
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("New category"),
-        content: TextField(
-          controller: c,
-          decoration: const InputDecoration(labelText: "Name"),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Create"),
+      builder: (ctx) => _InputDialog(
+        palette: p,
+        title: "New food category",
+        icon: Icons.category_rounded,
+        iconColor: const Color(0xFF10B981),
+        fields: [
+          _DialogField(
+            controller: c,
+            label: "Category name",
+            hint: "e.g. Dairy",
           ),
         ],
+        confirmLabel: "Create",
       ),
     );
     if (ok != true || !mounted) return;
@@ -1358,48 +2531,32 @@ class _FoodCatTabState extends State<_FoodCatTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _add,
-        icon: const Icon(Icons.add),
-        label: const Text("Category"),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _rows.length,
-          itemBuilder: (_, i) {
-            final m = Map<String, dynamic>.from(_rows[i] as Map);
-            final id = (m["category_id"] as num?)?.toInt() ?? 0;
-            final name = m["category_name"]?.toString() ?? "?";
-            return ListTile(
-              title: Text(name),
-              subtitle: Text("id $id"),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline),
-                onPressed: () async {
+    if (_loading) return _LoadingView();
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _accentStart,
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: _rows.length,
+            itemBuilder: (_, i) {
+              final m = Map<String, dynamic>.from(_rows[i] as Map);
+              final id = (m["category_id"] as num?)?.toInt() ?? 0;
+              final name = m["category_name"]?.toString() ?? "?";
+              return _CatalogTile(
+                title: name,
+                subtitle: "id $id",
+                icon: Icons.category_rounded,
+                accent: const Color(0xFF10B981),
+                onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final ok = await showDialog<bool>(
-                    context: context,
-                    builder: (ctx) => AlertDialog(
-                      title: const Text("Delete category?"),
-                      content: Text(name),
-                      actions: [
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx, false),
-                          child: const Text("Cancel"),
-                        ),
-                        FilledButton(
-                          onPressed: () => Navigator.pop(ctx, true),
-                          child: const Text("Delete"),
-                        ),
-                      ],
-                    ),
+                  final ok2 = await _confirmDelete(
+                    context,
+                    title: "Delete category?",
+                    content: name,
                   );
-                  if (ok == true) {
+                  if (ok2) {
                     try {
                       await AdminApiService.deleteFoodCategory(
                         widget.token,
@@ -1414,14 +2571,29 @@ class _FoodCatTabState extends State<_FoodCatTab> {
                     }
                   }
                 },
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
-      ),
+        Positioned(
+          bottom: 20,
+          right: 16,
+          child: _accentFab(
+            context: context,
+            onPressed: _add,
+            icon: Icons.add_rounded,
+            label: "Add category",
+            color: const Color(0xFF10B981),
+          ),
+        ),
+      ],
     );
   }
 }
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// ASSIGN TAB
+// ═══════════════════════════════════════════════════════════════════════════════
 
 class _AssignTab extends StatefulWidget {
   final String token;
@@ -1458,35 +2630,29 @@ class _AssignTabState extends State<_AssignTab> {
   Future<void> _assignNew() async {
     final uCtrl = TextEditingController();
     final cCtrl = TextEditingController();
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text("Assign challenge"),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: uCtrl,
-              decoration: const InputDecoration(labelText: "User id"),
-              keyboardType: TextInputType.number,
-            ),
-            TextField(
-              controller: cCtrl,
-              decoration: const InputDecoration(labelText: "Challenge id"),
-              keyboardType: TextInputType.number,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text("Cancel"),
+      builder: (ctx) => _InputDialog(
+        palette: p,
+        title: "Assign challenge",
+        icon: Icons.link_rounded,
+        iconColor: _accentStart,
+        fields: [
+          _DialogField(
+            controller: uCtrl,
+            label: "User ID",
+            hint: "e.g. 12",
+            keyboardType: TextInputType.number,
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text("Assign"),
+          _DialogField(
+            controller: cCtrl,
+            label: "Challenge ID",
+            hint: "e.g. 3",
+            keyboardType: TextInputType.number,
           ),
         ],
+        confirmLabel: "Assign",
       ),
     );
     if (ok != true || !mounted) return;
@@ -1509,46 +2675,311 @@ class _AssignTabState extends State<_AssignTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    return Scaffold(
-      backgroundColor: adminScaffoldBg(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _assignNew,
-        icon: const Icon(Icons.link),
-        label: const Text("Link"),
-      ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: _assign.length,
-          itemBuilder: (_, i) {
-            final m = Map<String, dynamic>.from(_assign[i] as Map);
-            final uid = (m["user_id"] as num?)?.toInt() ?? 0;
-            final cid = (m["challenge_id"] as num?)?.toInt() ?? 0;
-            final title = m["title"]?.toString() ?? "";
-            return ListTile(
-              title: Text("User $uid → $title"),
-              subtitle: Text("challenge $cid · ${m["status"]}"),
-              trailing: IconButton(
-                icon: const Icon(Icons.link_off),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    await AdminApiService.removeUserChallenge(
-                      widget.token,
-                      uid,
-                      cid,
-                    );
-                    _load();
-                  } on AdminApiException catch (e) {
-                    if (!mounted) return;
-                    messenger.showSnackBar(SnackBar(content: Text(e.message)));
-                  }
-                },
+    final p = _Palette.of(context);
+    if (_loading) return _LoadingView();
+    return Stack(
+      children: [
+        RefreshIndicator(
+          color: _accentStart,
+          onRefresh: _load,
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+            itemCount: _assign.length,
+            itemBuilder: (_, i) {
+              final m = Map<String, dynamic>.from(_assign[i] as Map);
+              final uid = (m["user_id"] as num?)?.toInt() ?? 0;
+              final cid = (m["challenge_id"] as num?)?.toInt() ?? 0;
+              final title = m["title"]?.toString() ?? "";
+              final status = m["status"]?.toString() ?? "";
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: p.card,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: p.divider, width: 0.5),
+                  boxShadow: p.isDark
+                      ? null
+                      : [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: _accentStart.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(
+                        Icons.link_rounded,
+                        size: 20,
+                        color: _accentStart,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            "User $uid → ${title.isEmpty ? "Challenge $cid" : title}",
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: p.textPrimary,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          const SizedBox(height: 3),
+                          Row(
+                            children: [
+                              Text(
+                                "challenge $cid",
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: p.textCaption,
+                                ),
+                              ),
+                              if (status.isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(
+                                      0xFF22C55E,
+                                    ).withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: Text(
+                                    status,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w700,
+                                      color: Color(0xFF22C55E),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    _Tappable(
+                      onTap: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        try {
+                          await AdminApiService.removeUserChallenge(
+                            widget.token,
+                            uid,
+                            cid,
+                          );
+                          _load();
+                        } on AdminApiException catch (e) {
+                          if (!mounted) return;
+                          messenger.showSnackBar(
+                            SnackBar(content: Text(e.message)),
+                          );
+                        }
+                      },
+                      borderRadius: BorderRadius.circular(8),
+                      hoverColor: const Color(
+                        0xFFEF4444,
+                      ).withValues(alpha: 0.08),
+                      child: Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(
+                            0xFFEF4444,
+                          ).withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Icon(
+                          Icons.link_off_rounded,
+                          size: 18,
+                          color: Color(0xFFEF4444),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+        Positioned(
+          bottom: 20,
+          right: 16,
+          child: _accentFab(
+            context: context,
+            onPressed: _assignNew,
+            icon: Icons.link_rounded,
+            label: "Link challenge",
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// REUSABLE INPUT DIALOG
+// ═══════════════════════════════════════════════════════════════════════════════
+
+class _DialogField {
+  final TextEditingController controller;
+  final String label, hint;
+  final TextInputType keyboardType;
+
+  const _DialogField({
+    required this.controller,
+    required this.label,
+    this.hint = "",
+    this.keyboardType = TextInputType.text,
+  });
+}
+
+class _InputDialog extends StatelessWidget {
+  final _Palette palette;
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final List<_DialogField> fields;
+  final String confirmLabel;
+
+  const _InputDialog({
+    required this.palette,
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    required this.fields,
+    required this.confirmLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Dialog(
+      backgroundColor: p.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            ...fields.map(
+              (f) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      f.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: p.textCaption,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: p.isDark
+                            ? const Color(0xFF252535)
+                            : const Color(0xFFF5F5F7),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.divider),
+                      ),
+                      child: TextField(
+                        controller: f.controller,
+                        keyboardType: f.keyboardType,
+                        style: TextStyle(color: p.textPrimary, fontSize: 14),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          hintText: f.hint,
+                          hintStyle: TextStyle(
+                            color: p.textCaption,
+                            fontSize: 13,
+                          ),
+                          border: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            );
-          },
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: _OutlineBtn(
+                    label: "Cancel",
+                    icon: Icons.close_rounded,
+                    color: p.isDark
+                        ? const Color(0x99FFFFFF)
+                        : const Color(0x99000000),
+                    onTap: () => Navigator.pop(context, false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _FilledBtn(
+                    label: confirmLabel,
+                    icon: Icons.check_rounded,
+                    color: iconColor,
+                    onTap: () => Navigator.pop(context, true),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

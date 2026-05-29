@@ -3,87 +3,26 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import '../services/ai_coach_api.dart';
+import '../theme/finesse_brand.dart';
 
 final String _baseUrl = kIsWeb
     ? "http://localhost:5000"
     : "http://10.0.2.2:5000";
 
-// ─── Accent (stays purple in both modes) ─────────────────────────────────────
-const _accentStart = Color(0xFF7C6EFA);
-const _accentEnd = Color(0xFF9B6EFA);
+// ── Design tokens — same as splash / login / home ───────────────────────────
+const _kBg = Color(0xFF0D1B2E);
+const _kAppBar = Color(0xFF111F35);
+const _kCard = Color(0xFF1A2A44);
+const _kBorder = Color(0x0FFFFFFF);
+const _kMuted = Color(0x73FFFFFF);
+const _kHint = Color(0x3DFFFFFF);
 
-// ─── Per-theme palette helper ─────────────────────────────────────────────────
-class _Palette {
-  final Color scaffold;
-  final Color appBar;
-  final Color surface;
-  final Color inputBg;
-  final Color pillBg;
-  final Color pillBorder;
-  final Color divider;
-  final Color iconBg;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textHint;
-  final Color onlineGreen;
-  final bool isDark;
+// Accent stays purple per original design intent
+const _kAccentA = Color(0xFF7C6EFA);
+const _kAccentB = Color(0xFF9B6EFA);
 
-  const _Palette({
-    required this.scaffold,
-    required this.appBar,
-    required this.surface,
-    required this.inputBg,
-    required this.pillBg,
-    required this.pillBorder,
-    required this.divider,
-    required this.iconBg,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textHint,
-    required this.onlineGreen,
-    required this.isDark,
-  });
-
-  factory _Palette.of(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return dark ? _Palette._dark() : _Palette._light();
-  }
-
-  factory _Palette._dark() => const _Palette(
-    scaffold: Color(0xFF0F0F14),
-    appBar: Color(0xFF0F0F14),
-    surface: Color(0xFF1E1E2E),
-    inputBg: Color(0xFF1A1A27),
-    pillBg: Color(0x0DFFFFFF),
-    pillBorder: Color(0x17FFFFFF),
-    divider: Color(0x0FFFFFFF),
-    iconBg: Color(0x12FFFFFF),
-    textPrimary: Color(0xDEFFFFFF),
-    textSecondary: Color(0x73FFFFFF),
-    textHint: Color(0x40FFFFFF),
-    onlineGreen: Color(0xFF22C55E),
-    isDark: true,
-  );
-
-  factory _Palette._light() => const _Palette(
-    scaffold: Color(0xFFF5F5F7),
-    appBar: Color(0xFFFFFFFF),
-    surface: Color(0xFFFFFFFF),
-    inputBg: Color(0xFFF0F0F5),
-    pillBg: Color(0x08000000),
-    pillBorder: Color(0x14000000),
-    divider: Color(0x14000000),
-    iconBg: Color(0x0A000000),
-    textPrimary: Color(0xFF111111),
-    textSecondary: Color(0x99000000),
-    textHint: Color(0x55000000),
-    onlineGreen: Color(0xFF16A34A),
-    isDark: false,
-  );
-}
-
-// ─── Screen ───────────────────────────────────────────────────────────────────
-
+// ── Screen ───────────────────────────────────────────────────────────────────
 class AiCoachScreen extends StatefulWidget {
   final String token;
   final String? goalHint;
@@ -95,17 +34,128 @@ class AiCoachScreen extends StatefulWidget {
 }
 
 class _AiCoachScreenState extends State<AiCoachScreen> {
-  final _controller = TextEditingController();
+  final _ctrl = TextEditingController();
   final _scroll = ScrollController();
-  final List<_Message> _messages = [];
+  final List<_Msg> _msgs = [];
 
   bool _sending = false;
-  bool _isAnalyzingImage = false;
+  bool _analyzingImage = false;
+  bool _loadingHistory = true;
   bool? _cloudAiActive;
 
   @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  Future<void> _loadHistory() async {
+    setState(() => _loadingHistory = true);
+    final rows = await AiCoachApi.fetchHistory(widget.token);
+    if (!mounted) return;
+    final restored = <_Msg>[];
+    for (final row in rows) {
+      final userMsg = row['message']?.toString().trim() ?? '';
+      final aiMsg = row['response']?.toString().trim() ?? '';
+      if (userMsg.isNotEmpty) {
+        restored.add(_Msg.user(userMsg));
+      }
+      if (aiMsg.isNotEmpty) {
+        restored.add(_Msg.ai(aiMsg));
+      }
+    }
+    setState(() {
+      _msgs
+        ..clear()
+        ..addAll(restored);
+      _loadingHistory = false;
+    });
+    _scrollToBottom();
+  }
+
+  Future<void> _clearChat() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: _kCard,
+        title: const Text(
+          'Delete conversation?',
+          style: TextStyle(color: Colors.white),
+        ),
+        content: const Text(
+          'All messages will be removed from this device and the server. This cannot be undone.',
+          style: TextStyle(color: _kMuted, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFFE24B4A),
+            ),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final cleared = await AiCoachApi.clearHistory(widget.token);
+    if (!mounted) return;
+    if (cleared) {
+      setState(() => _msgs.clear());
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Conversation deleted'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _showChatMenu() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: _kCard,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline_rounded,
+                color: Color(0xFFE24B4A),
+              ),
+              title: const Text(
+                'Delete conversation',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              subtitle: const Text(
+                'Remove all messages manually',
+                style: TextStyle(color: _kMuted, fontSize: 12),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                _clearChat();
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
   void dispose() {
-    _controller.dispose();
+    _ctrl.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -123,18 +173,18 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   }
 
   Future<void> _send([String? override]) async {
-    final text = override ?? _controller.text.trim();
+    final text = override ?? _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
 
     setState(() {
-      _messages.add(_Message.user(text));
-      _controller.clear();
+      _msgs.add(_Msg.user(text));
+      _ctrl.clear();
       _sending = true;
     });
     _scrollToBottom();
 
     try {
-      final response = await http.post(
+      final res = await http.post(
         Uri.parse('$_baseUrl/api/auth/sendAIMessage'),
         headers: {
           'Content-Type': 'application/json',
@@ -142,32 +192,25 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
         },
         body: jsonEncode({'message': text}),
       );
-
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
         final reply = (data['response'] ?? 'No reply').toString();
         final src = (data['source'] ?? '').toString();
         setState(() {
           _cloudAiActive = src == 'openai' || src == 'groq' || src == 'gemini';
-          _messages.add(_Message.ai(reply));
+          _msgs.add(_Msg.ai(reply));
         });
       } else {
         setState(
-          () => _messages.add(
-            _Message.ai('Could not reach the coach. Try again.'),
-          ),
+          () => _msgs.add(_Msg.ai('Could not reach the coach. Try again.')),
         );
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted)
         setState(
-          () => _messages.add(
-            _Message.ai('Network error. Check your connection.'),
-          ),
+          () => _msgs.add(_Msg.ai('Network error. Check your connection.')),
         );
-      }
     } finally {
       if (mounted) {
         setState(() => _sending = false);
@@ -185,14 +228,14 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     if (image == null) return;
 
     setState(() {
-      _isAnalyzingImage = true;
-      _messages.add(_Message.user('📸 Analyzing your meal...'));
+      _analyzingImage = true;
+      _msgs.add(_Msg.user('Analyzing your meal...'));
     });
     _scrollToBottom();
 
     try {
       final bytes = await image.readAsBytes();
-      final response = await http.post(
+      final res = await http.post(
         Uri.parse('$_baseUrl/api/auth/analyzeFood'),
         headers: {
           'Content-Type': 'application/json',
@@ -200,14 +243,12 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
         },
         body: jsonEncode({'image': base64Encode(bytes)}),
       );
-
       if (!mounted) return;
-
-      if (response.statusCode == 200) {
-        final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
         setState(() {
-          _messages.add(
-            _Message.mealCard(
+          _msgs.add(
+            _Msg.mealCard(
               mealName: data['meal_name']?.toString() ?? 'Unknown meal',
               calories: data['calories']?.toString() ?? '—',
               protein: data['protein']?.toString(),
@@ -218,47 +259,46 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
         });
       } else {
         setState(
-          () =>
-              _messages.add(_Message.ai("Sorry, couldn't recognize the food.")),
+          () => _msgs.add(_Msg.ai("Sorry, couldn't recognize the food.")),
         );
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted)
         setState(
-          () =>
-              _messages.add(_Message.ai("Sorry, couldn't recognize the food.")),
+          () => _msgs.add(_Msg.ai("Sorry, couldn't recognize the food.")),
         );
-      }
     } finally {
-      if (mounted) setState(() => _isAnalyzingImage = false);
+      if (mounted) setState(() => _analyzingImage = false);
       _scrollToBottom();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final p = _Palette.of(context);
     return Scaffold(
-      backgroundColor: p.scaffold,
+      backgroundColor: _kBg,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            _AppBar(
-              palette: p,
+            _CoachAppBar(
               goalHint: widget.goalHint,
               cloudAiActive: _cloudAiActive,
+              onMenu: _showChatMenu,
             ),
             Expanded(
-              child: _messages.isEmpty
-                  ? _EmptyState(palette: p)
-                  : _ChatList(messages: _messages, scroll: _scroll, palette: p),
+              child: _loadingHistory
+                  ? const Center(
+                      child: CircularProgressIndicator(color: _kAccentB),
+                    )
+                  : _msgs.isEmpty
+                  ? const _EmptyState()
+                  : _ChatList(messages: _msgs, scroll: _scroll),
             ),
             _InputBar(
-              palette: p,
-              controller: _controller,
+              controller: _ctrl,
               sending: _sending,
-              analyzingImage: _isAnalyzingImage,
+              analyzingImage: _analyzingImage,
               onSend: _send,
               onCamera: _pickAndAnalyzeFood,
               onSuggestion: _send,
@@ -270,85 +310,150 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   }
 }
 
-// ─── AppBar ───────────────────────────────────────────────────────────────────
-
-class _AppBar extends StatelessWidget {
-  final _Palette palette;
+// ── AppBar ────────────────────────────────────────────────────────────────────
+class _CoachAppBar extends StatelessWidget {
   final String? goalHint;
   final bool? cloudAiActive;
+  final VoidCallback onMenu;
 
-  const _AppBar({required this.palette, this.goalHint, this.cloudAiActive});
+  const _CoachAppBar({this.goalHint, this.cloudAiActive, required this.onMenu});
 
   @override
   Widget build(BuildContext context) {
-    final p = palette;
     return Container(
-      decoration: BoxDecoration(
-        color: p.appBar,
-        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+      decoration: const BoxDecoration(
+        color: _kAppBar,
+        border: Border(bottom: BorderSide(color: _kBorder, width: 0.5)),
       ),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-            child: Row(
-              children: [
-                _CircleIconButton(
-                  icon: Icons.arrow_back_ios_new_rounded,
-                  palette: p,
-                  onTap: () => Navigator.maybePop(context),
-                ),
-                const SizedBox(width: 12),
-                _CoachAvatar(palette: p),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'AI Coach',
-                        style: TextStyle(
-                          color: p.textPrimary,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: -0.3,
-                        ),
+          Row(
+            children: [
+              _IconBtn(
+                Icons.arrow_back_ios_new_rounded,
+                onTap: () => Navigator.maybePop(context),
+              ),
+              const SizedBox(width: 10),
+              _CoachAvatar(),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'AI Coach',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.3,
                       ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          _OnlineDot(color: p.onlineGreen),
-                          const SizedBox(width: 5),
-                          Text(
-                            'Online · Ready to help',
-                            style: TextStyle(
-                              color: p.textSecondary,
-                              fontSize: 11,
-                            ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(
+                            color: Color(0xFF22C55E),
+                            shape: BoxShape.circle,
                           ),
-                        ],
-                      ),
-                    ],
-                  ),
+                        ),
+                        const SizedBox(width: 5),
+                        const Text(
+                          'Online · Ready to help',
+                          style: TextStyle(fontSize: 11, color: _kMuted),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                _CircleIconButton(
-                  icon: Icons.more_vert_rounded,
-                  palette: p,
-                  onTap: () {},
-                ),
-              ],
-            ),
+              ),
+              _IconBtn(Icons.more_vert_rounded, onTap: onMenu),
+            ],
           ),
-          if (goalHint != null && goalHint!.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _GoalHintBanner(hint: goalHint!, palette: p),
+
+          // Goal hint banner
+          if (goalHint != null && goalHint!.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: _kAccentA.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _kAccentA.withValues(alpha: 0.25),
+                  width: 0.5,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      color: _kAccentA.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(
+                      Icons.bolt_rounded,
+                      size: 14,
+                      color: _kAccentB,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Try: "${goalHint!}"',
+                      style: TextStyle(
+                        color: _kAccentB.withValues(alpha: 0.85),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          if (cloudAiActive == false)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: _OfflineBanner(palette: p),
+          ],
+
+          // Offline banner
+          if (cloudAiActive == false) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0x1AE24B4A),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: const Color(0x40E24B4A), width: 0.5),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline_rounded,
+                    size: 15,
+                    color: Color(0xFFF87171),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'Add GROQ_API_KEY to .env for full AI. Replies are limited until then.',
+                      style: TextStyle(
+                        color: Color(0xFFFCA5A5),
+                        fontSize: 12,
+                        height: 1.4,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -356,9 +461,6 @@ class _AppBar extends StatelessWidget {
 }
 
 class _CoachAvatar extends StatelessWidget {
-  final _Palette palette;
-  const _CoachAvatar({required this.palette});
-
   @override
   Widget build(BuildContext context) {
     return Stack(
@@ -372,7 +474,7 @@ class _CoachAvatar extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_accentStart, _accentEnd],
+              colors: [_kAccentA, _kAccentB],
             ),
           ),
           child: const Center(
@@ -380,7 +482,7 @@ class _CoachAvatar extends StatelessWidget {
               'F',
               style: TextStyle(
                 color: Colors.white,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w700,
                 fontSize: 15,
               ),
             ),
@@ -393,9 +495,9 @@ class _CoachAvatar extends StatelessWidget {
             width: 11,
             height: 11,
             decoration: BoxDecoration(
-              color: palette.onlineGreen,
+              color: const Color(0xFF22C55E),
               shape: BoxShape.circle,
-              border: Border.all(color: palette.appBar, width: 2),
+              border: Border.all(color: _kAppBar, width: 2),
             ),
           ),
         ),
@@ -404,172 +506,97 @@ class _CoachAvatar extends StatelessWidget {
   }
 }
 
-class _OnlineDot extends StatelessWidget {
-  final Color color;
-  const _OnlineDot({required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 7,
-      height: 7,
-      decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-    );
-  }
-}
-
-class _CircleIconButton extends StatelessWidget {
+class _IconBtn extends StatelessWidget {
   final IconData icon;
-  final _Palette palette;
   final VoidCallback onTap;
-
-  const _CircleIconButton({
-    required this.icon,
-    required this.palette,
-    required this.onTap,
-  });
+  const _IconBtn(this.icon, {required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 36,
-        height: 36,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
-          color: palette.iconBg,
-          borderRadius: BorderRadius.circular(12),
+          color: Colors.white.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, color: palette.textSecondary, size: 17),
+        child: Icon(icon, color: _kMuted, size: 17),
       ),
     );
   }
 }
 
-class _GoalHintBanner extends StatelessWidget {
-  final String hint;
-  final _Palette palette;
-
-  const _GoalHintBanner({required this.hint, required this.palette});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: _accentStart.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: _accentStart.withValues(alpha: 0.25),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: BoxDecoration(
-              color: _accentStart.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: const Icon(Icons.bolt_rounded, size: 14, color: _accentEnd),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Try: "$hint"',
-              style: TextStyle(
-                color: _accentEnd.withValues(alpha: 0.85),
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _OfflineBanner extends StatelessWidget {
-  final _Palette palette;
-  const _OfflineBanner({required this.palette});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = palette.isDark;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF2D1515) : const Color(0xFFFEE2E2),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: dark ? const Color(0x667F1D1D) : const Color(0xFFE57373),
-          width: 0.5,
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 16,
-            color: dark ? const Color(0xFFF87171) : const Color(0xFFB71C1C),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Add GROQ_API_KEY to .env for full AI. Replies are limited until then.',
-              style: TextStyle(
-                color: dark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
-                fontSize: 12,
-                height: 1.4,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── Chat list ────────────────────────────────────────────────────────────────
-
+// ── Chat list ─────────────────────────────────────────────────────────────────
 class _ChatList extends StatelessWidget {
-  final List<_Message> messages;
+  final List<_Msg> messages;
   final ScrollController scroll;
-  final _Palette palette;
-
-  const _ChatList({
-    required this.messages,
-    required this.scroll,
-    required this.palette,
-  });
+  const _ChatList({required this.messages, required this.scroll});
 
   @override
   Widget build(BuildContext context) {
     return ListView.builder(
       controller: scroll,
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-      itemCount: messages.length,
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+      itemCount: messages.length + 1, // +1 for date separator
       itemBuilder: (_, i) {
-        final msg = messages[i];
-        return switch (msg.type) {
-          _MsgType.user => _UserBubble(msg: msg, palette: palette),
-          _MsgType.ai => _AiBubble(msg: msg, palette: palette),
-          _MsgType.mealCard => _MealCardBubble(msg: msg, palette: palette),
-        };
+        if (i == 0) return const _DateSeparator(label: 'Today');
+        final msg = messages[i - 1];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: switch (msg.type) {
+            _MsgType.user => _UserBubble(msg: msg),
+            _MsgType.ai => _AiBubble(msg: msg),
+            _MsgType.mealCard => _MealCardBubble(msg: msg),
+          },
+        );
       },
     );
   }
 }
 
+class _DateSeparator extends StatelessWidget {
+  final String label;
+  const _DateSeparator({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 0.5,
+              color: Colors.white.withValues(alpha: 0.07),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10),
+            child: Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                color: _kHint,
+                letterSpacing: 0.3,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              height: 0.5,
+              color: Colors.white.withValues(alpha: 0.07),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _EmptyState extends StatelessWidget {
-  final _Palette palette;
-  const _EmptyState({required this.palette});
+  const _EmptyState();
 
   @override
   Widget build(BuildContext context) {
@@ -581,28 +608,28 @@ class _EmptyState extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: _accentStart.withValues(alpha: 0.12),
               shape: BoxShape.circle,
+              color: _kAccentA.withValues(alpha: 0.12),
             ),
             child: const Icon(
               Icons.auto_awesome_rounded,
-              color: _accentEnd,
+              color: _kAccentB,
               size: 28,
             ),
           ),
           const SizedBox(height: 16),
-          Text(
+          const Text(
             'Ask me anything',
             style: TextStyle(
-              color: palette.textPrimary,
+              color: Colors.white,
               fontSize: 16,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
-          Text(
+          const Text(
             "Meals, workouts, habits — I'm here.",
-            style: TextStyle(color: palette.textSecondary, fontSize: 13),
+            style: TextStyle(color: _kMuted, fontSize: 13),
           ),
         ],
       ),
@@ -610,232 +637,291 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-// ─── Bubble widgets ───────────────────────────────────────────────────────────
-
+// ── Bubbles ───────────────────────────────────────────────────────────────────
 class _UserBubble extends StatelessWidget {
-  final _Message msg;
-  final _Palette palette;
-
-  const _UserBubble({required this.msg, required this.palette});
+  final _Msg msg;
+  const _UserBubble({required this.msg});
 
   @override
   Widget build(BuildContext context) {
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.75;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Flexible(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width * 0.75,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 11,
-                  ),
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [_accentStart, _accentEnd],
-                    ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(20),
-                      topRight: Radius.circular(20),
-                      bottomLeft: Radius.circular(20),
-                      bottomRight: Radius.circular(4),
-                    ),
-                  ),
-                  child: Text(msg.text),
-                ),
-              ),
-            ),
+    return Align(
+      alignment: Alignment.centerRight,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        constraints: BoxConstraints(
+          maxWidth: MediaQuery.sizeOf(context).width * 0.72,
+        ),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_kAccentA, _kAccentB],
           ),
-        ],
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+            bottomLeft: Radius.circular(20),
+            bottomRight: Radius.circular(4),
+          ),
+        ),
+        child: Text(
+          msg.text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            height: 1.5,
+          ),
+        ),
       ),
     );
   }
 }
 
 class _AiBubble extends StatelessWidget {
-  final _Message msg;
-  final _Palette palette;
+  final _Msg msg;
+  const _AiBubble({required this.msg});
 
-  const _AiBubble({required this.msg, required this.palette});
+  // Parse plain text into structured bullet list if it contains
+  // numbered/dashed lines; otherwise return raw text widget.
+  List<Widget> _buildContent() {
+    final lines = msg.text
+        .split('\n')
+        .where((l) => l.trim().isNotEmpty)
+        .toList();
+    final isList =
+        lines.length > 1 &&
+        lines.any((l) => l.trimLeft().startsWith(RegExp(r'[\d\-\*•]')));
+
+    if (!isList) {
+      return [
+        Text(
+          msg.text,
+          style: const TextStyle(
+            color: Color(0xDEFFFFFF),
+            fontSize: 14,
+            height: 1.55,
+          ),
+        ),
+      ];
+    }
+
+    return [
+      // First non-list line as intro
+      if (!lines[0].trimLeft().startsWith(RegExp(r'[\d\-\*•]')))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            lines[0],
+            style: const TextStyle(
+              color: Color(0xDEFFFFFF),
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+        ),
+      ...lines.where((l) => l.trimLeft().startsWith(RegExp(r'[\d\-\*•]'))).map((
+        l,
+      ) {
+        final clean = l.replaceFirst(RegExp(r'^[\d\.\-\*•]+\s*'), '').trim();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 20,
+                height: 20,
+                margin: const EdgeInsets.only(top: 1),
+                decoration: BoxDecoration(
+                  color: _kAccentA.withValues(alpha: 0.20),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: const Icon(
+                  Icons.check_rounded,
+                  size: 12,
+                  color: _kAccentB,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  clean,
+                  style: const TextStyle(
+                    color: Color(0xBFFFFFFF),
+                    fontSize: 13,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.75;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          _MiniAvatar(),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-              decoration: BoxDecoration(
-                color: palette.surface,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                  bottomLeft: Radius.circular(4),
-                  bottomRight: Radius.circular(20),
-                ),
-                boxShadow: palette.isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.06),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        _MiniAvatar(),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: _kCard,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(4),
+                bottomRight: Radius.circular(20),
               ),
-              child: Text(
-                msg.text,
-                style: TextStyle(
-                  color: palette.textPrimary,
-                  fontSize: 14,
-                  height: 1.45,
-                ),
-              ),
+              border: Border.all(color: _kBorder, width: 0.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: _buildContent(),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _MealCardBubble extends StatelessWidget {
-  final _Message msg;
-  final _Palette palette;
-
-  const _MealCardBubble({required this.msg, required this.palette});
+  final _Msg msg;
+  const _MealCardBubble({required this.msg});
 
   @override
   Widget build(BuildContext context) {
-    final p = palette;
-    final maxWidth = MediaQuery.sizeOf(context).width * 0.75;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment: MainAxisAlignment.start,
-        children: [
-          _MiniAvatar(),
-          const SizedBox(width: 8),
-          ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                  bottomLeft: Radius.circular(4),
-                  bottomRight: Radius.circular(20),
-                ),
-                boxShadow: p.isDark
-                    ? null
-                    : [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.06),
-                          blurRadius: 8,
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        _MiniAvatar(),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: _kCard,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomLeft: Radius.circular(4),
+                bottomRight: Radius.circular(20),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    width: double.infinity,
-                    height: 80,
-                    decoration: BoxDecoration(
-                      color: p.isDark
-                          ? Colors.white.withValues(alpha: 0.05)
-                          : Colors.black.withValues(alpha: 0.04),
-                      borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: _kBorder, width: 0.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Label
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.camera_alt_outlined,
+                      size: 12,
+                      color: _kMuted,
                     ),
-                    child: Center(
-                      child: Icon(
-                        Icons.restaurant_menu_rounded,
-                        color: p.textSecondary,
-                        size: 32,
+                    const SizedBox(width: 5),
+                    const Text(
+                      'Meal scan result',
+                      style: TextStyle(
+                        fontSize: 11,
+                        color: _kMuted,
+                        letterSpacing: 0.2,
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    msg.mealName ?? '—',
-                    style: TextStyle(
-                      color: p.textPrimary,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
+                  ],
+                ),
+                const SizedBox(height: 10),
+
+                // Image + info row
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.05),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: _kBorder),
+                      ),
+                      child: const Icon(
+                        Icons.restaurant_menu_rounded,
+                        color: _kMuted,
+                        size: 28,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Estimated analysis',
-                    style: TextStyle(color: p.textSecondary, fontSize: 11),
-                  ),
-                  const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      if (msg.calories != null)
-                        _MacroPill(label: '${msg.calories} kcal', palette: p),
-                      if (msg.protein != null)
-                        _MacroPill(
-                          label: '${msg.protein}g protein',
-                          palette: p,
-                        ),
-                      if (msg.carbs != null)
-                        _MacroPill(label: '${msg.carbs}g carbs', palette: p),
-                      if (msg.fat != null)
-                        _MacroPill(label: '${msg.fat}g fat', palette: p),
-                    ],
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            msg.mealName ?? '—',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          const Text(
+                            'Estimated analysis',
+                            style: TextStyle(fontSize: 11, color: _kMuted),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (msg.calories != null)
+                                _MacroPill('${msg.calories} kcal'),
+                              if (msg.protein != null)
+                                _MacroPill('${msg.protein}g protein'),
+                              if (msg.carbs != null)
+                                _MacroPill('${msg.carbs}g carbs'),
+                              if (msg.fat != null)
+                                _MacroPill('${msg.fat}g fat'),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
 class _MacroPill extends StatelessWidget {
   final String label;
-  final _Palette palette;
-
-  const _MacroPill({required this.label, required this.palette});
+  const _MacroPill(this.label);
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: palette.pillBg,
+        color: Colors.white.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: palette.pillBorder, width: 0.5),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.12),
+          width: 0.5,
+        ),
       ),
-      child: Text(
-        label,
-        style: TextStyle(color: palette.textSecondary, fontSize: 11),
-      ),
+      child: Text(label, style: const TextStyle(color: _kMuted, fontSize: 11)),
     );
   }
 }
@@ -846,39 +932,35 @@ class _MiniAvatar extends StatelessWidget {
     return Container(
       width: 28,
       height: 28,
+      margin: const EdgeInsets.only(bottom: 2),
       decoration: const BoxDecoration(
         shape: BoxShape.circle,
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [_accentStart, _accentEnd],
+          colors: [_kAccentA, _kAccentB],
         ),
       ),
     );
   }
 }
 
-// ─── Input bar ────────────────────────────────────────────────────────────────
-
+// ── Input bar ─────────────────────────────────────────────────────────────────
 class _InputBar extends StatelessWidget {
-  final _Palette palette;
   final TextEditingController controller;
-  final bool sending;
-  final bool analyzingImage;
+  final bool sending, analyzingImage;
   final ValueChanged<String> onSuggestion;
-  final VoidCallback onSend;
-  final VoidCallback onCamera;
+  final VoidCallback onSend, onCamera;
 
-  static const _suggestions = [
-    'Meal plan 🥗',
+  static const _chips = [
+    'Meal plan',
     'Track calories',
-    'Workout tips 💪',
+    'Workout tips',
     'Sleep habits',
     'Hydration goal',
   ];
 
   const _InputBar({
-    required this.palette,
     required this.controller,
     required this.sending,
     required this.analyzingImage,
@@ -889,40 +971,43 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = palette;
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + 8,
       ),
-      decoration: BoxDecoration(
-        color: p.appBar,
-        border: Border(top: BorderSide(color: p.divider, width: 0.5)),
+      decoration: const BoxDecoration(
+        color: _kAppBar,
+        border: Border(top: BorderSide(color: _kBorder, width: 0.5)),
       ),
       child: Column(
         children: [
+          // Quick suggestion chips
           SizedBox(
-            height: 40,
+            height: 38,
             child: ListView.builder(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              itemCount: _suggestions.length,
+              padding: const EdgeInsets.fromLTRB(14, 8, 14, 0),
+              itemCount: _chips.length,
               itemBuilder: (_, i) => Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: GestureDetector(
-                  onTap: () => onSuggestion(_suggestions[i]),
+                  onTap: () => onSuggestion(_chips[i]),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: p.pillBg,
+                      color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: p.pillBorder, width: 0.5),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        width: 0.5,
+                      ),
                     ),
                     child: Text(
-                      _suggestions[i],
-                      style: TextStyle(color: p.textSecondary, fontSize: 12),
+                      _chips[i],
+                      style: const TextStyle(fontSize: 12, color: _kMuted),
                     ),
                   ),
                 ),
@@ -930,19 +1015,25 @@ class _InputBar extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
+
+          // Input row
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14),
             child: Row(
               children: [
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: p.inputBg,
+                      color: Colors.white.withValues(alpha: 0.06),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: p.divider, width: 0.5),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                        width: 0.5,
+                      ),
                     ),
                     child: Row(
                       children: [
+                        // Camera
                         GestureDetector(
                           onTap: analyzingImage ? null : onCamera,
                           child: Padding(
@@ -953,33 +1044,33 @@ class _InputBar extends StatelessWidget {
                                     height: 20,
                                     child: CircularProgressIndicator(
                                       strokeWidth: 2,
-                                      color: _accentEnd,
+                                      color: _kAccentB,
                                     ),
                                   )
-                                : Icon(
+                                : const Icon(
                                     Icons.camera_alt_outlined,
-                                    color: p.textSecondary,
+                                    color: _kMuted,
                                     size: 20,
                                   ),
                           ),
                         ),
+
+                        // Text field
                         Expanded(
                           child: TextField(
                             controller: controller,
                             minLines: 1,
                             maxLines: 4,
-                            style: TextStyle(
-                              color: p.textPrimary,
+                            style: const TextStyle(
+                              color: Colors.white,
                               fontSize: 14,
+                              height: 1.45,
                             ),
-                            decoration: InputDecoration(
+                            decoration: const InputDecoration(
                               hintText: 'Message…',
-                              hintStyle: TextStyle(
-                                color: p.textHint,
-                                fontSize: 14,
-                              ),
+                              hintStyle: TextStyle(color: _kHint, fontSize: 14),
                               border: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
+                              contentPadding: EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 11,
                               ),
@@ -988,11 +1079,13 @@ class _InputBar extends StatelessWidget {
                             onSubmitted: (_) => onSend(),
                           ),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
+
+                        // Mic
+                        const Padding(
+                          padding: EdgeInsets.only(right: 10),
                           child: Icon(
                             Icons.mic_none_rounded,
-                            color: p.textSecondary,
+                            color: _kMuted,
                             size: 20,
                           ),
                         ),
@@ -1001,6 +1094,8 @@ class _InputBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
+
+                // Send button
                 GestureDetector(
                   onTap: sending ? null : onSend,
                   child: Container(
@@ -1013,9 +1108,11 @@ class _InputBar extends StatelessWidget {
                           : const LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
-                              colors: [_accentStart, _accentEnd],
+                              colors: [_kAccentA, _kAccentB],
                             ),
-                      color: sending ? p.pillBg : null,
+                      color: sending
+                          ? Colors.white.withValues(alpha: 0.08)
+                          : null,
                     ),
                     child: sending
                         ? const Center(
@@ -1024,7 +1121,7 @@ class _InputBar extends StatelessWidget {
                               height: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                color: _accentEnd,
+                                color: _kAccentB,
                               ),
                             ),
                           )
@@ -1044,20 +1141,15 @@ class _InputBar extends StatelessWidget {
   }
 }
 
-// ─── Data model ───────────────────────────────────────────────────────────────
-
+// ── Data model ────────────────────────────────────────────────────────────────
 enum _MsgType { user, ai, mealCard }
 
-class _Message {
+class _Msg {
   final _MsgType type;
   final String text;
-  final String? mealName;
-  final String? calories;
-  final String? protein;
-  final String? carbs;
-  final String? fat;
+  final String? mealName, calories, protein, carbs, fat;
 
-  const _Message._({
+  const _Msg._({
     required this.type,
     required this.text,
     this.mealName,
@@ -1067,18 +1159,15 @@ class _Message {
     this.fat,
   });
 
-  factory _Message.user(String text) =>
-      _Message._(type: _MsgType.user, text: text);
-
-  factory _Message.ai(String text) => _Message._(type: _MsgType.ai, text: text);
-
-  factory _Message.mealCard({
+  factory _Msg.user(String text) => _Msg._(type: _MsgType.user, text: text);
+  factory _Msg.ai(String text) => _Msg._(type: _MsgType.ai, text: text);
+  factory _Msg.mealCard({
     required String mealName,
     required String calories,
     String? protein,
     String? carbs,
     String? fat,
-  }) => _Message._(
+  }) => _Msg._(
     type: _MsgType.mealCard,
     text: '',
     mealName: mealName,
