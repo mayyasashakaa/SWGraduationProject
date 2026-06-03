@@ -1,0 +1,12 @@
+# Copy these lines into your backend .env file.
+
+# --- AI Coach: Groq only ---
+# Get a key: https://console.groq.com
+# Default: specialized nutrition & fitness expert (AI_MODE=specialized)
+# For a general-purpose assistant instead: AI_MODE=general
+
+GROQ_API_KEY=
+GROQ_MODEL=llama-3.1-8b-instant
+# Other models often work on Groq, e.g. llama-3.3-70b-versatile, mixtral-8x7b-32768
+
+# AI_MODE=specialized

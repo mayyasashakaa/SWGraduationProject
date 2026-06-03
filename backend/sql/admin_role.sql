@@ -1,0 +1,2 @@
+-- Admin access uses table `role` + `users.role_id` (not a users.user_role column).
+-- See roles_and_users.sql — on server start, ensureRoleBootstrap in db.js seeds roles and backfills role_id.
