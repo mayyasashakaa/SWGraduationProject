@@ -68,10 +68,10 @@ struct DashboardView: View {
                     // Logo row
                     HStack(spacing: 5) {
                         ZStack {
-                            RoundedRectangle(cornerRadius: 5)
+                            Circle()
                                 .fill(Color.finesseAccent)
                                 .frame(width: 18, height: 18)
-                            Image(systemName: "bolt.fill")
+                            Image(systemName: "dumbbell.fill")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundColor(.white)
                         }
@@ -173,9 +173,9 @@ struct StepsView: View {
 
                     // Extra stats
                     HStack(spacing: 5) {
-                        SmallBadge(label: "Cal", value: "320", color: .finesseTeal)
-                        SmallBadge(label: "Km",  value: "5.2", color: .finesseTextSec)
-                        SmallBadge(label: "Min", value: "48",  color: .finesseGreen)
+                        SmallBadge(label: "Cal", value: "\(d.stepsBadges?.cal ?? 0)", color: .finesseTeal)
+                        SmallBadge(label: "Km",  value: "\(d.stepsBadges?.km ?? "0.0")", color: .finesseTextSec)
+                        SmallBadge(label: "Min", value: "\(d.stepsBadges?.min ?? 0)",  color: .finesseGreen)
                     }
                     .padding(.top, 3)
                 }
@@ -268,9 +268,9 @@ struct CaloriesView: View {
 
                     // Macros row
                     HStack(spacing: 5) {
-                        SmallBadge(label: "P", value: "85g",  color: .finesseBlue)
-                        SmallBadge(label: "C", value: "160g", color: .finesseAmber)
-                        SmallBadge(label: "F", value: "48g",  color: .finessePink)
+                        SmallBadge(label: "P", value: "\(d.macros?.protein ?? 0)g",  color: .finesseBlue)
+                        SmallBadge(label: "C", value: "\(d.macros?.carbs ?? 0)g", color: .finesseAmber)
+                        SmallBadge(label: "F", value: "\(d.macros?.fats ?? 0)g",  color: .finessePink)
                     }
                     .padding(.top, 3)
                 }
@@ -319,7 +319,11 @@ struct CoachView: View {
                     Image(systemName: "star.fill")
                         .font(.system(size: 8))
                         .foregroundColor(.finesseAmber)
-                    Text("Level 3 · 1,240 XP")
+                    
+                    let level = api.dashboard?.gamification?.level ?? 1
+                    let xp = api.dashboard?.gamification?.xpTotal ?? 0
+                    
+                    Text("Level \(level) · \(xp) XP")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundColor(.finesseAccentEnd)
                 }

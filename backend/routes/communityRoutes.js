@@ -1,27 +1,25 @@
 const express = require("express");
 const router = express.Router();
-
-const communityController = require("../controllers/communityController");
 const verifyToken = require("../middleware/verifyToken");
+const communityController = require("../controllers/communityController");
 
-// Feed
 router.get("/feed", verifyToken, communityController.getFeed);
+router.get("/leaderboard", verifyToken, communityController.getLeaderboard);
+router.get("/widgets", verifyToken, communityController.getWidgets);
 
-// Posts
 router.post("/posts", verifyToken, communityController.createPost);
+router.post("/posts/:id/like", verifyToken, communityController.toggleLike);
 router.delete("/posts/:id", verifyToken, communityController.deletePost);
 
-// Likes
-router.post("/posts/:id/like", verifyToken, communityController.toggleLike);
-
-// Comments
 router.get("/posts/:id/comments", verifyToken, communityController.getComments);
 router.post("/posts/:id/comments", verifyToken, communityController.addComment);
 
-// My Posts
 router.get("/profile/my-posts", verifyToken, communityController.getMyPosts);
+router.get("/users/:id/profile", verifyToken, communityController.getUserProfile);
+router.post("/users/:id/follow", verifyToken, communityController.followUser);
+router.delete("/users/:id/follow", verifyToken, communityController.unfollowUser);
 
-// Leaderboard
-router.get("/leaderboard", verifyToken, communityController.getLeaderboard);
+router.get("/users/:id/followers", verifyToken, communityController.getUserFollowers);
+router.get("/users/:id/following", verifyToken, communityController.getUserFollowing);
 
 module.exports = router;

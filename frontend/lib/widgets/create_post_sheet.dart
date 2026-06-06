@@ -1,12 +1,53 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../services/community_api.dart';
 
 const _accentStart = Color(0xFF7C6EFA);
 const _colorAmber = Color(0xFFF59E0B);
 const _colorTeal = Color(0xFF06B6D4);
 const _colorGreen = Color(0xFF10B981);
+
+class _SheetPalette {
+  final Color card;
+  final Color divider;
+  final Color iconBg;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textCaption;
+
+  const _SheetPalette({
+    required this.card,
+    required this.divider,
+    required this.iconBg,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textCaption,
+  });
+
+  factory _SheetPalette.of(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return dark
+        ? const _SheetPalette(
+            card: Color(0xFF1E1E2E),
+            divider: Color(0x0FFFFFFF),
+            iconBg: Color(0xFF252535),
+            textPrimary: Color(0xDEFFFFFF),
+            textSecondary: Color(0x99FFFFFF),
+            textCaption: Color(0x55FFFFFF),
+          )
+        : const _SheetPalette(
+            card: Color(0xFFFFFFFF),
+            divider: Color(0x14000000),
+            iconBg: Color(0xFFF0F0F5),
+            textPrimary: Color(0xFF111111),
+            textSecondary: Color(0x99000000),
+            textCaption: Color(0x55000000),
+          );
+  }
+}
 
 class CreatePostSheet extends StatefulWidget {
   final String token;
@@ -73,25 +114,13 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final card = isDark ? const Color(0xFF1E1E2E) : Colors.white;
-    final iconBg = isDark ? const Color(0xFF252535) : const Color(0xFFF0F0F5);
-    final textPrimary = isDark
-        ? const Color(0xDEFFFFFF)
-        : const Color(0xFF111111);
-    final textSecondary = isDark
-        ? const Color(0x99FFFFFF)
-        : const Color(0x99000000);
-    final textCaption = isDark
-        ? const Color(0x55FFFFFF)
-        : const Color(0x55000000);
-    final divider = isDark ? const Color(0x0FFFFFFF) : const Color(0x14000000);
+    final p = _SheetPalette.of(context);
     final bottom = MediaQuery.of(context).viewInsets.bottom;
 
     return Container(
       margin: EdgeInsets.only(bottom: bottom),
       decoration: BoxDecoration(
-        color: card,
+        color: p.card,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: SafeArea(
@@ -106,7 +135,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: divider,
+                    color: p.divider,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -115,7 +144,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
               Text(
                 'Share with the community',
                 style: TextStyle(
-                  color: textPrimary,
+                  color: p.textPrimary,
                   fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
@@ -165,12 +194,12 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                 controller: _textCtrl,
                 maxLines: 4,
                 minLines: 2,
-                style: TextStyle(color: textPrimary, fontSize: 14),
+                style: TextStyle(color: p.textPrimary, fontSize: 14),
                 decoration: InputDecoration(
                   hintText: "What's on your mind?",
-                  hintStyle: TextStyle(color: textCaption),
+                  hintStyle: TextStyle(color: p.textCaption),
                   filled: true,
-                  fillColor: iconBg,
+                  fillColor: p.iconBg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
                     borderSide: BorderSide.none,
@@ -223,12 +252,12 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: iconBg,
+                        color: p.iconBg,
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Row(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.image_rounded,
                             color: _accentStart,
                             size: 18,
@@ -237,7 +266,7 @@ class _CreatePostSheetState extends State<CreatePostSheet> {
                           Text(
                             'Photo',
                             style: TextStyle(
-                              color: textSecondary,
+                              color: p.textSecondary,
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
                             ),
@@ -305,11 +334,10 @@ class _TypeChip extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         decoration: BoxDecoration(
-          color: selected ? color.withValues(alpha: 0.15) : Colors.transparent,
+          color: selected ? color.withValues(alpha: 0.12) : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color: selected ? color : color.withValues(alpha: 0.25),
-            width: selected ? 1.5 : 1,
           ),
         ),
         child: Row(

@@ -28,7 +28,6 @@ class AuthPrefs {
       await p.remove(savedEmailKey);
       await p.setBool(rememberEmailKey, false);
     }
-    await WatchSessionSync.push(token: token);
   }
 
   static Future<void> clearSession() async {
@@ -37,7 +36,7 @@ class AuthPrefs {
     await p.remove(userRoleKey);
     await p.remove(savedEmailKey);
     await p.remove(rememberEmailKey);
-    await WatchSessionSync.push(token: null);
+    await WatchSessionSync.push(token: '');
   }
 
   /// Same rules as [LoginScreen] profile gate → Home vs UserInfo.

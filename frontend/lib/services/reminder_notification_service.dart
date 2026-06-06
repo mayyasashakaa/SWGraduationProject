@@ -41,6 +41,9 @@ class ReminderNotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
+  static final ValueNotifier<String?> tappedNotificationPayload =
+      ValueNotifier<String?>(null);
+
   static bool get supported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
@@ -75,7 +78,20 @@ class ReminderNotificationService {
           requestSoundPermission: false,
         ),
       ),
+      onDidReceiveNotificationResponse: (details) {
+        if (details.payload != null) {
+          tappedNotificationPayload.value = details.payload;
+        }
+      },
     );
+
+    final details = await _plugin.getNotificationAppLaunchDetails();
+    if (details?.didNotificationLaunchApp ?? false) {
+      if (details?.notificationResponse?.payload != null) {
+        tappedNotificationPayload.value =
+            details!.notificationResponse!.payload;
+      }
+    }
   }
 
   /// Call from UI before scheduling (Android 13+ / iOS).
@@ -148,6 +164,7 @@ class ReminderNotificationService {
         title: title,
         body: body,
         notificationDetails: _supportDetails(),
+        payload: 'support_chat',
       );
     } catch (e, st) {
       debugPrint('support notification: $e $st');

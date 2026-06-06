@@ -158,6 +158,24 @@ router.patch(
   requireAdmin,
   adminController.setUserRole
 );
+router.patch(
+  "/users/:id/subscription",
+  verifyToken,
+  requireAdmin,
+  adminController.patchUserSubscription
+);
+router.get(
+  "/subscription/settings",
+  verifyToken,
+  requireAdmin,
+  adminController.getSubscriptionSettings
+);
+router.patch(
+  "/subscription/settings",
+  verifyToken,
+  requireAdmin,
+  adminController.patchSubscriptionSettings
+);
 
 // Staff support inbox (admin / coach / nutritionist)
 router.get(

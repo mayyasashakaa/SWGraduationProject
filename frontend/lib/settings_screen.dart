@@ -9,13 +9,14 @@ import '../theme/finesse_brand.dart';
 import '../services/profile_api.dart';
 import 'login_screen.dart';
 import 'reminders_screen.dart';
-import 'notifications_screen.dart';
 import 'profile_screen.dart';
-import 'admin/admin_dashboard_screen.dart';
+import 'admin/admin_shell_screen.dart';
 import 'admin/staff_support_inbox_screen.dart';
 import 'admin/admin_ui_shared.dart';
 import '../services/auth_prefs.dart';
 import 'support_chat_screen.dart';
+import 'pro_subscription_screen.dart';
+import '../services/subscription_service.dart';
 
 // ─── Accent ───────────────────────────────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -145,20 +146,109 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _logout() async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Log out?'),
-        content: const Text("You'll need to sign in again to use Finesse."),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+      builder: (ctx) {
+        final p = _Palette.of(ctx);
+        return Dialog(
+          backgroundColor: p.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
           ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Log out'),
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: MediaQuery.sizeOf(ctx).width > 900 ? 400 : 24,
+            vertical: 24,
           ),
-        ],
-      ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: p.destructive.withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Icon(
+                    Icons.logout_rounded,
+                    color: p.destructive,
+                    size: 26,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Log out?',
+                  style: TextStyle(
+                    color: p.textPrimary,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  "You'll need to sign in again to use Finesse.",
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: p.textSecondary, fontSize: 13),
+                ),
+                const SizedBox(height: 24),
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, false),
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: p.iconBg,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: p.divider),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                color: p.textPrimary,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(ctx, true),
+                        child: Container(
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: p.destructive.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: p.destructive.withValues(alpha: 0.30),
+                            ),
+                          ),
+                          child: Center(
+                            child: Text(
+                              'Log out',
+                              style: TextStyle(
+                                color: p.destructive,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
     if (ok != true || !mounted) return;
     await AuthPrefs.clearSession();
@@ -301,6 +391,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _SettingsCard(
                     palette: p,
                     children: [
+                      if (!finesseStaffHubEligible(_resolvedRole)) ...[
+                        _TileRow(
+                          palette: p,
+                          icon: Icons.workspace_premium_rounded,
+                          iconColor: const Color(0xFF7C6EFA),
+                          title: 'Finesse Pro',
+                          subtitle: 'تجربة مجانية ثم اشتراك شهري',
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  ProSubscriptionScreen(token: widget.token),
+                            ),
+                          ),
+                        ),
+                        _Divider(palette: p),
+                      ],
                       if (finesseStaffHubEligible(_resolvedRole)) ...[
                         _TileRow(
                           palette: p,
@@ -319,7 +426,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => AdminDashboardScreen(
+                              builder: (_) => AdminShellScreen(
                                 token: widget.token,
                                 viewerRole: _resolvedRole,
                               ),
@@ -330,25 +437,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                       _TileRow(
                         palette: p,
-                        icon: Icons.notifications_outlined,
-                        iconColor: const Color(0xFFF59E0B),
-                        title: 'Notifications',
-                        subtitle: 'Support, challenges & updates',
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) =>
-                                NotificationScreen(token: widget.token),
-                          ),
-                        ),
-                      ),
-                      _Divider(palette: p),
-                      _TileRow(
-                        palette: p,
                         icon: Icons.notifications_active_outlined,
                         iconColor: const Color(0xFFEF4444),
-                        title: 'Reminders',
-                        subtitle: 'Workout, meals & water alerts',
+                        title: 'Notifications & reminders',
+                        subtitle: 'Manage your alerts',
                         onTap: () => Navigator.push(
                           context,
                           MaterialPageRoute(

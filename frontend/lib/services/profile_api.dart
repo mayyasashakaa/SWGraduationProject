@@ -3,9 +3,6 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-const String _baseUrl = kIsWeb
-    ? 'http://localhost:3000/api'
-    : 'http://10.0.2.2:3000/api';
 String _profileApiBase() =>
     kIsWeb ? "http://localhost:5000" : "http://10.0.2.2:5000";
 
@@ -20,6 +17,23 @@ class ProfileApi {
   }
 
   /// [dataUrl] should be `data:image/jpeg;base64,...` or empty string to remove.
+  static Future<bool> updateName(String token, String name) async {
+    final res = await http.post(
+      Uri.parse("${_profileApiBase()}/api/auth/updateName"),
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer $token",
+      },
+      body: jsonEncode({"name": name.trim()}),
+    );
+    if (res.statusCode != 200) return false;
+    try {
+      final body = jsonDecode(res.body);
+      if (body is Map && body["success"] == true) return true;
+    } catch (_) {}
+    return res.statusCode == 200;
+  }
+
   static Future<bool> updateProfileImage(String token, String dataUrl) async {
     final res = await http.post(
       Uri.parse("${_profileApiBase()}/api/auth/profileImage"),
@@ -30,21 +44,5 @@ class ProfileApi {
       body: jsonEncode({"profile_image": dataUrl}),
     );
     return res.statusCode == 200;
-  }
-
-  static Future<bool> updateName(String token, String name) async {
-    try {
-      final res = await http.patch(
-        Uri.parse('${_profileApiBase()}/api/auth/updateName'),
-        headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-        },
-        body: jsonEncode({'name': name}),
-      );
-      return res.statusCode == 200;
-    } catch (_) {
-      return false;
-    }
   }
 }

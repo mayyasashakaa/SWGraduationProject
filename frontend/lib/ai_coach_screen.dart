@@ -8,17 +8,63 @@ import '../services/auth_prefs.dart';
 import '../services/meal_intake_service.dart';
 import '../theme/finesse_brand.dart';
 
-// ── Design tokens — same as splash / login / home ───────────────────────────
-const _kBg = Color(0xFF0D1B2E);
-const _kAppBar = Color(0xFF111F35);
-const _kCard = Color(0xFF1A2A44);
-const _kBorder = Color(0x0FFFFFFF);
-const _kMuted = Color(0x73FFFFFF);
-const _kHint = Color(0x3DFFFFFF);
-
-// Accent stays purple per original design intent
+// ── Accent — same as HomeScreen ───────────────────────────────────────────────
 const _kAccentA = Color(0xFF7C6EFA);
 const _kAccentB = Color(0xFF9B6EFA);
+
+// ── Palette — identical to HomeScreen ────────────────────────────────────────
+class _Palette {
+  final Color scaffold;
+  final Color appBar;
+  final Color card;
+  final Color divider;
+  final Color iconBg;
+  final Color textPrimary;
+  final Color textSecondary;
+  final Color textCaption;
+  final bool isDark;
+
+  const _Palette({
+    required this.scaffold,
+    required this.appBar,
+    required this.card,
+    required this.divider,
+    required this.iconBg,
+    required this.textPrimary,
+    required this.textSecondary,
+    required this.textCaption,
+    required this.isDark,
+  });
+
+  factory _Palette.of(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return dark ? _Palette._dark() : _Palette._light();
+  }
+
+  factory _Palette._dark() => const _Palette(
+    scaffold: Color(0xFF0F0F14),
+    appBar: Color(0xFF0F0F14),
+    card: Color(0xFF1E1E2E),
+    divider: Color(0x0FFFFFFF),
+    iconBg: Color(0xFF252535),
+    textPrimary: Color(0xDEFFFFFF),
+    textSecondary: Color(0x99FFFFFF),
+    textCaption: Color(0x55FFFFFF),
+    isDark: true,
+  );
+
+  factory _Palette._light() => const _Palette(
+    scaffold: Color(0xFFF5F5F7),
+    appBar: Color(0xFFFFFFFF),
+    card: Color(0xFFFFFFFF),
+    divider: Color(0x14000000),
+    iconBg: Color(0xFFF0F0F5),
+    textPrimary: Color(0xFF111111),
+    textSecondary: Color(0x99000000),
+    textCaption: Color(0x55000000),
+    isDark: false,
+  );
+}
 
 // ── Screen ───────────────────────────────────────────────────────────────────
 class AiCoachScreen extends StatefulWidget {
@@ -63,12 +109,8 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
     for (final row in rows) {
       final userMsg = row['message']?.toString().trim() ?? '';
       final aiMsg = row['response']?.toString().trim() ?? '';
-      if (userMsg.isNotEmpty) {
-        restored.add(_Msg.user(userMsg));
-      }
-      if (aiMsg.isNotEmpty) {
-        restored.add(_Msg.ai(aiMsg));
-      }
+      if (userMsg.isNotEmpty) restored.add(_Msg.user(userMsg));
+      if (aiMsg.isNotEmpty) restored.add(_Msg.ai(aiMsg));
     }
     setState(() {
       _msgs
@@ -80,22 +122,23 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   }
 
   Future<void> _clearChat() async {
+    final p = _Palette.of(context);
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: _kCard,
-        title: const Text(
+        backgroundColor: p.card,
+        title: Text(
           'Delete conversation?',
-          style: TextStyle(color: Colors.white),
+          style: TextStyle(color: p.textPrimary),
         ),
-        content: const Text(
+        content: Text(
           'All messages will be removed from this device and the server. This cannot be undone.',
-          style: TextStyle(color: _kMuted, height: 1.4),
+          style: TextStyle(color: p.textSecondary, height: 1.4),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
+            child: Text('Cancel', style: TextStyle(color: p.textSecondary)),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, true),
@@ -122,9 +165,10 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   }
 
   void _showChatMenu() {
+    final p = _Palette.of(context);
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: _kCard,
+      backgroundColor: p.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -137,16 +181,16 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                 Icons.delete_outline_rounded,
                 color: Color(0xFFE24B4A),
               ),
-              title: const Text(
+              title: Text(
                 'Delete conversation',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: p.textPrimary,
                   fontWeight: FontWeight.w600,
                 ),
               ),
-              subtitle: const Text(
+              subtitle: Text(
                 'Remove all messages manually',
-                style: TextStyle(color: _kMuted, fontSize: 12),
+                style: TextStyle(color: p.textSecondary, fontSize: 12),
               ),
               onTap: () {
                 Navigator.pop(ctx);
@@ -181,14 +225,12 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   Future<void> _send([String? override]) async {
     final text = override ?? _ctrl.text.trim();
     if (text.isEmpty || _sending) return;
-
     setState(() {
       _msgs.add(_Msg.user(text));
       _ctrl.clear();
       _sending = true;
     });
     _scrollToBottom();
-
     try {
       final res = await http.post(
         Uri.parse('${finesseApiBase()}/api/auth/sendAIMessage'),
@@ -227,9 +269,10 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
   Future<ImageSource?> _pickImageSource() async {
     if (kIsWeb) return ImageSource.gallery;
+    final p = _Palette.of(context);
     return showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: _kCard,
+      backgroundColor: p.card,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -239,10 +282,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined, color: _kAccentB),
-              title: const Text(
-                'Take photo',
-                style: TextStyle(color: Colors.white),
-              ),
+              title: Text('Take photo', style: TextStyle(color: p.textPrimary)),
               onTap: () => Navigator.pop(ctx, ImageSource.camera),
             ),
             ListTile(
@@ -250,9 +290,9 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                 Icons.photo_library_outlined,
                 color: _kAccentB,
               ),
-              title: const Text(
+              title: Text(
                 'Choose from gallery',
-                style: TextStyle(color: Colors.white),
+                style: TextStyle(color: p.textPrimary),
               ),
               onTap: () => Navigator.pop(ctx, ImageSource.gallery),
             ),
@@ -265,7 +305,6 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
   Future<void> _pickAndAnalyzeFood() async {
     final source = await _pickImageSource();
     if (source == null) return;
-
     final picker = ImagePicker();
     final XFile? image = await picker.pickImage(
       source: source,
@@ -274,13 +313,11 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
       maxHeight: 800,
     );
     if (image == null) return;
-
     setState(() {
       _analyzingImage = true;
       _msgs.add(_Msg.user('Scanning meal photo for calories…'));
     });
     _scrollToBottom();
-
     try {
       final bytes = await image.readAsBytes();
       final res = await http.post(
@@ -316,13 +353,12 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
         setState(() => _msgs.add(_Msg.ai(msg)));
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted)
         setState(
           () => _msgs.add(
             _Msg.ai('Network error. Check backend is running and try again.'),
           ),
         );
-      }
     } finally {
       if (mounted) setState(() => _analyzingImage = false);
       _scrollToBottom();
@@ -355,26 +391,27 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = _Palette.of(context);
     return Scaffold(
-      backgroundColor: _kBg,
+      backgroundColor: p.scaffold,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
             _CoachAppBar(
+              palette: p,
               goalHint: widget.goalHint,
               cloudAiActive: _cloudAiActive,
               onMenu: _showChatMenu,
             ),
             Expanded(
               child: _loadingHistory
-                  ? const Center(
-                      child: CircularProgressIndicator(color: _kAccentB),
-                    )
+                  ? Center(child: CircularProgressIndicator(color: _kAccentB))
                   : Column(
                       children: [
                         if (_weeklyInsight != null)
                           _WeeklyInsightBanner(
+                            palette: p,
                             insight: _weeklyInsight!,
                             onAskReview: () => _send(
                               'Review my last 7 days, compare my performance, and give personalized recommendations.',
@@ -383,6 +420,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                         Expanded(
                           child: _msgs.isEmpty
                               ? _EmptyState(
+                                  palette: p,
                                   recommendations:
                                       (_weeklyInsight?['recommendations']
                                               as List?)
@@ -391,6 +429,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                                       const [],
                                 )
                               : _ChatList(
+                                  palette: p,
                                   messages: _msgs,
                                   scroll: _scroll,
                                   onLogCalories: _logMealCalories,
@@ -400,6 +439,7 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
                     ),
             ),
             _InputBar(
+              palette: p,
               controller: _ctrl,
               sending: _sending,
               analyzingImage: _analyzingImage,
@@ -416,18 +456,25 @@ class _AiCoachScreenState extends State<AiCoachScreen> {
 
 // ── AppBar ────────────────────────────────────────────────────────────────────
 class _CoachAppBar extends StatelessWidget {
+  final _Palette palette;
   final String? goalHint;
   final bool? cloudAiActive;
   final VoidCallback onMenu;
 
-  const _CoachAppBar({this.goalHint, this.cloudAiActive, required this.onMenu});
+  const _CoachAppBar({
+    required this.palette,
+    this.goalHint,
+    this.cloudAiActive,
+    required this.onMenu,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Container(
-      decoration: const BoxDecoration(
-        color: _kAppBar,
-        border: Border(bottom: BorderSide(color: _kBorder, width: 0.5)),
+      decoration: BoxDecoration(
+        color: p.appBar,
+        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
       ),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
@@ -435,7 +482,8 @@ class _CoachAppBar extends StatelessWidget {
           Row(
             children: [
               _IconBtn(
-                Icons.arrow_back_ios_new_rounded,
+                icon: Icons.arrow_back_ios_new_rounded,
+                palette: p,
                 onTap: () => Navigator.maybePop(context),
               ),
               const SizedBox(width: 10),
@@ -445,10 +493,10 @@ class _CoachAppBar extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'AI Coach',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: p.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
@@ -466,16 +514,23 @@ class _CoachAppBar extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 5),
-                        const Text(
+                        Text(
                           'Online · Ready to help',
-                          style: TextStyle(fontSize: 11, color: _kMuted),
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: p.textSecondary,
+                          ),
                         ),
                       ],
                     ),
                   ],
                 ),
               ),
-              _IconBtn(Icons.more_vert_rounded, onTap: onMenu),
+              _IconBtn(
+                icon: Icons.more_vert_rounded,
+                palette: p,
+                onTap: onMenu,
+              ),
             ],
           ),
 
@@ -601,7 +656,7 @@ class _CoachAvatar extends StatelessWidget {
             decoration: BoxDecoration(
               color: const Color(0xFF22C55E),
               shape: BoxShape.circle,
-              border: Border.all(color: _kAppBar, width: 2),
+              border: Border.all(color: _Palette._dark().appBar, width: 2),
             ),
           ),
         ),
@@ -612,21 +667,27 @@ class _CoachAvatar extends StatelessWidget {
 
 class _IconBtn extends StatelessWidget {
   final IconData icon;
+  final _Palette palette;
   final VoidCallback onTap;
-  const _IconBtn(this.icon, {required this.onTap});
+  const _IconBtn({
+    required this.icon,
+    required this.palette,
+    required this.onTap,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return GestureDetector(
       onTap: onTap,
       child: Container(
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.08),
+          color: p.iconBg,
           borderRadius: BorderRadius.circular(11),
         ),
-        child: Icon(icon, color: _kMuted, size: 17),
+        child: Icon(icon, color: p.textSecondary, size: 17),
       ),
     );
   }
@@ -634,11 +695,13 @@ class _IconBtn extends StatelessWidget {
 
 // ── Chat list ─────────────────────────────────────────────────────────────────
 class _ChatList extends StatelessWidget {
+  final _Palette palette;
   final List<_Msg> messages;
   final ScrollController scroll;
   final void Function(int calories, String mealName)? onLogCalories;
 
   const _ChatList({
+    required this.palette,
     required this.messages,
     required this.scroll,
     this.onLogCalories,
@@ -649,16 +712,17 @@ class _ChatList extends StatelessWidget {
     return ListView.builder(
       controller: scroll,
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
-      itemCount: messages.length + 1, // +1 for date separator
+      itemCount: messages.length + 1,
       itemBuilder: (_, i) {
-        if (i == 0) return const _DateSeparator(label: 'Today');
+        if (i == 0) return _DateSeparator(palette: palette, label: 'Today');
         final msg = messages[i - 1];
         return Padding(
           padding: const EdgeInsets.only(bottom: 10),
           child: switch (msg.type) {
             _MsgType.user => _UserBubble(msg: msg),
-            _MsgType.ai => _AiBubble(msg: msg),
+            _MsgType.ai => _AiBubble(palette: palette, msg: msg),
             _MsgType.mealCard => _MealCardBubble(
+              palette: palette,
               msg: msg,
               onLog: msg.caloriesInt != null && onLogCalories != null
                   ? () =>
@@ -673,38 +737,30 @@ class _ChatList extends StatelessWidget {
 }
 
 class _DateSeparator extends StatelessWidget {
+  final _Palette palette;
   final String label;
-  const _DateSeparator({required this.label});
+  const _DateSeparator({required this.palette, required this.label});
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
-          Expanded(
-            child: Container(
-              height: 0.5,
-              color: Colors.white.withValues(alpha: 0.07),
-            ),
-          ),
+          Expanded(child: Container(height: 0.5, color: p.divider)),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Text(
               label,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 11,
-                color: _kHint,
+                color: p.textCaption,
                 letterSpacing: 0.3,
               ),
             ),
           ),
-          Expanded(
-            child: Container(
-              height: 0.5,
-              color: Colors.white.withValues(alpha: 0.07),
-            ),
-          ),
+          Expanded(child: Container(height: 0.5, color: p.divider)),
         ],
       ),
     );
@@ -712,12 +768,14 @@ class _DateSeparator extends StatelessWidget {
 }
 
 class _EmptyState extends StatelessWidget {
+  final _Palette palette;
   final List<String> recommendations;
 
-  const _EmptyState({this.recommendations = const []});
+  const _EmptyState({required this.palette, this.recommendations = const []});
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
@@ -738,19 +796,19 @@ class _EmptyState extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               'Ask me anything',
               style: TextStyle(
-                color: Colors.white,
+                color: p.textPrimary,
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               'I read your last 7 days and compare your progress.',
               textAlign: TextAlign.center,
-              style: TextStyle(color: _kMuted, fontSize: 13),
+              style: TextStyle(color: p.textSecondary, fontSize: 13),
             ),
             if (recommendations.isNotEmpty) ...[
               const SizedBox(height: 20),
@@ -759,7 +817,7 @@ class _EmptyState extends StatelessWidget {
                 child: Text(
                   'Quick tips from your week',
                   style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.85),
+                    color: p.textPrimary,
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
                   ),
@@ -778,8 +836,8 @@ class _EmptyState extends StatelessWidget {
                           Expanded(
                             child: Text(
                               r,
-                              style: const TextStyle(
-                                color: _kMuted,
+                              style: TextStyle(
+                                color: p.textSecondary,
                                 fontSize: 12,
                                 height: 1.35,
                               ),
@@ -798,16 +856,19 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _WeeklyInsightBanner extends StatelessWidget {
+  final _Palette palette;
   final Map<String, dynamic> insight;
   final VoidCallback onAskReview;
 
   const _WeeklyInsightBanner({
+    required this.palette,
     required this.insight,
     required this.onAskReview,
   });
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     final agg = insight['aggregates'] as Map<String, dynamic>? ?? {};
     final goals = insight['goals'] as Map<String, dynamic>? ?? {};
     final avgSteps = (agg['avgSteps'] as num?)?.toInt();
@@ -819,21 +880,21 @@ class _WeeklyInsightBanner extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: _kCard,
+        color: p.card,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _kBorder),
+        border: Border.all(color: p.divider),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.insights_rounded, size: 16, color: _kAccentB),
-              SizedBox(width: 6),
+              const Icon(Icons.insights_rounded, size: 16, color: _kAccentB),
+              const SizedBox(width: 6),
               Text(
                 'Last 7 days',
                 style: TextStyle(
-                  color: Colors.white,
+                  color: p.textPrimary,
                   fontWeight: FontWeight.w700,
                   fontSize: 13,
                 ),
@@ -846,13 +907,17 @@ class _WeeklyInsightBanner extends StatelessWidget {
             runSpacing: 6,
             children: [
               if (avgSteps != null)
-                _StatChip(label: 'Avg steps', value: '$avgSteps'),
+                _StatChip(palette: p, label: 'Avg steps', value: '$avgSteps'),
               if (avgCal != null)
-                _StatChip(label: 'Avg kcal', value: '$avgCal'),
+                _StatChip(palette: p, label: 'Avg kcal', value: '$avgCal'),
               if (hitDays != null)
-                _StatChip(label: 'Step goals', value: '$hitDays/7'),
+                _StatChip(palette: p, label: 'Step goals', value: '$hitDays/7'),
               if (calTarget != null)
-                _StatChip(label: 'Target', value: '$calTarget kcal'),
+                _StatChip(
+                  palette: p,
+                  label: 'Target',
+                  value: '$calTarget kcal',
+                ),
             ],
           ),
           const SizedBox(height: 8),
@@ -873,22 +938,28 @@ class _WeeklyInsightBanner extends StatelessWidget {
 }
 
 class _StatChip extends StatelessWidget {
+  final _Palette palette;
   final String label;
   final String value;
 
-  const _StatChip({required this.label, required this.value});
+  const _StatChip({
+    required this.palette,
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.06),
+        color: p.iconBg,
         borderRadius: BorderRadius.circular(8),
       ),
       child: Text(
         '$label: $value',
-        style: const TextStyle(color: _kMuted, fontSize: 11),
+        style: TextStyle(color: p.textSecondary, fontSize: 11),
       ),
     );
   }
@@ -935,12 +1006,12 @@ class _UserBubble extends StatelessWidget {
 }
 
 class _AiBubble extends StatelessWidget {
+  final _Palette palette;
   final _Msg msg;
-  const _AiBubble({required this.msg});
+  const _AiBubble({required this.palette, required this.msg});
 
-  // Parse plain text into structured bullet list if it contains
-  // numbered/dashed lines; otherwise return raw text widget.
   List<Widget> _buildContent() {
+    final p = palette;
     final lines = msg.text
         .split('\n')
         .where((l) => l.trim().isNotEmpty)
@@ -953,27 +1024,18 @@ class _AiBubble extends StatelessWidget {
       return [
         Text(
           msg.text,
-          style: const TextStyle(
-            color: Color(0xDEFFFFFF),
-            fontSize: 14,
-            height: 1.55,
-          ),
+          style: TextStyle(color: p.textPrimary, fontSize: 14, height: 1.55),
         ),
       ];
     }
 
     return [
-      // First non-list line as intro
       if (!lines[0].trimLeft().startsWith(RegExp(r'[\d\-\*•]')))
         Padding(
           padding: const EdgeInsets.only(bottom: 8),
           child: Text(
             lines[0],
-            style: const TextStyle(
-              color: Color(0xDEFFFFFF),
-              fontSize: 14,
-              height: 1.5,
-            ),
+            style: TextStyle(color: p.textPrimary, fontSize: 14, height: 1.5),
           ),
         ),
       ...lines.where((l) => l.trimLeft().startsWith(RegExp(r'[\d\-\*•]'))).map((
@@ -1003,8 +1065,8 @@ class _AiBubble extends StatelessWidget {
               Expanded(
                 child: Text(
                   clean,
-                  style: const TextStyle(
-                    color: Color(0xBFFFFFFF),
+                  style: TextStyle(
+                    color: p.textSecondary,
                     fontSize: 13,
                     height: 1.5,
                   ),
@@ -1019,6 +1081,7 @@ class _AiBubble extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -1028,14 +1091,14 @@ class _AiBubble extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: _kCard,
+              color: p.card,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(20),
                 topRight: Radius.circular(20),
                 bottomLeft: Radius.circular(4),
                 bottomRight: Radius.circular(20),
               ),
-              border: Border.all(color: _kBorder, width: 0.5),
+              border: Border.all(color: p.divider, width: 0.5),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1050,13 +1113,15 @@ class _AiBubble extends StatelessWidget {
 }
 
 class _MealCardBubble extends StatelessWidget {
+  final _Palette palette;
   final _Msg msg;
   final VoidCallback? onLog;
 
-  const _MealCardBubble({required this.msg, this.onLog});
+  const _MealCardBubble({required this.palette, required this.msg, this.onLog});
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
@@ -1066,31 +1131,31 @@ class _MealCardBubble extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: _kCard,
+              color: p.card,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(20),
                 topRight: Radius.circular(20),
                 bottomLeft: Radius.circular(4),
                 bottomRight: Radius.circular(20),
               ),
-              border: Border.all(color: _kBorder, width: 0.5),
+              border: Border.all(color: p.divider, width: 0.5),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    const Icon(
+                    Icon(
                       Icons.camera_alt_outlined,
                       size: 12,
-                      color: _kMuted,
+                      color: p.textCaption,
                     ),
                     const SizedBox(width: 5),
-                    const Text(
+                    Text(
                       'Calories from photo',
                       style: TextStyle(
                         fontSize: 11,
-                        color: _kMuted,
+                        color: p.textCaption,
                         letterSpacing: 0.2,
                       ),
                     ),
@@ -1099,8 +1164,8 @@ class _MealCardBubble extends StatelessWidget {
                 const SizedBox(height: 10),
                 Text(
                   msg.mealName ?? 'Meal',
-                  style: const TextStyle(
-                    color: Colors.white,
+                  style: TextStyle(
+                    color: p.textPrimary,
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
                   ),
@@ -1120,10 +1185,10 @@ class _MealCardBubble extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Text(
+                    Text(
                       'kcal',
                       style: TextStyle(
-                        color: _kMuted,
+                        color: p.textSecondary,
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1131,9 +1196,9 @@ class _MealCardBubble extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   'Estimated from image only',
-                  style: TextStyle(fontSize: 11, color: _kMuted),
+                  style: TextStyle(fontSize: 11, color: p.textCaption),
                 ),
                 if (onLog != null) ...[
                   const SizedBox(height: 12),
@@ -1159,27 +1224,6 @@ class _MealCardBubble extends StatelessWidget {
   }
 }
 
-class _MacroPill extends StatelessWidget {
-  final String label;
-  const _MacroPill(this.label);
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.12),
-          width: 0.5,
-        ),
-      ),
-      child: Text(label, style: const TextStyle(color: _kMuted, fontSize: 11)),
-    );
-  }
-}
-
 class _MiniAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -1201,6 +1245,7 @@ class _MiniAvatar extends StatelessWidget {
 
 // ── Input bar ─────────────────────────────────────────────────────────────────
 class _InputBar extends StatelessWidget {
+  final _Palette palette;
   final TextEditingController controller;
   final bool sending, analyzingImage;
   final ValueChanged<String> onSuggestion;
@@ -1215,6 +1260,7 @@ class _InputBar extends StatelessWidget {
   ];
 
   const _InputBar({
+    required this.palette,
     required this.controller,
     required this.sending,
     required this.analyzingImage,
@@ -1225,13 +1271,14 @@ class _InputBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = palette;
     return Container(
       padding: EdgeInsets.only(
         bottom: MediaQuery.paddingOf(context).bottom + 8,
       ),
-      decoration: const BoxDecoration(
-        color: _kAppBar,
-        border: Border(top: BorderSide(color: _kBorder, width: 0.5)),
+      decoration: BoxDecoration(
+        color: p.appBar,
+        border: Border(top: BorderSide(color: p.divider, width: 0.5)),
       ),
       child: Column(
         children: [
@@ -1252,16 +1299,13 @@ class _InputBar extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: p.iconBg,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        width: 0.5,
-                      ),
+                      border: Border.all(color: p.divider, width: 0.5),
                     ),
                     child: Text(
                       _chips[i],
-                      style: const TextStyle(fontSize: 12, color: _kMuted),
+                      style: TextStyle(fontSize: 12, color: p.textSecondary),
                     ),
                   ),
                 ),
@@ -1278,12 +1322,9 @@ class _InputBar extends StatelessWidget {
                 Expanded(
                   child: Container(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.06),
+                      color: p.iconBg,
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.10),
-                        width: 0.5,
-                      ),
+                      border: Border.all(color: p.divider, width: 0.5),
                     ),
                     child: Row(
                       children: [
@@ -1293,7 +1334,7 @@ class _InputBar extends StatelessWidget {
                           child: Padding(
                             padding: const EdgeInsets.only(left: 12),
                             child: analyzingImage
-                                ? const SizedBox(
+                                ? SizedBox(
                                     width: 20,
                                     height: 20,
                                     child: CircularProgressIndicator(
@@ -1301,30 +1342,32 @@ class _InputBar extends StatelessWidget {
                                       color: _kAccentB,
                                     ),
                                   )
-                                : const Icon(
+                                : Icon(
                                     Icons.camera_alt_outlined,
-                                    color: _kMuted,
+                                    color: p.textSecondary,
                                     size: 20,
                                   ),
                           ),
                         ),
-
                         // Text field
                         Expanded(
                           child: TextField(
                             controller: controller,
                             minLines: 1,
                             maxLines: 4,
-                            style: const TextStyle(
-                              color: Colors.white,
+                            style: TextStyle(
+                              color: p.textPrimary,
                               fontSize: 14,
                               height: 1.45,
                             ),
-                            decoration: const InputDecoration(
+                            decoration: InputDecoration(
                               hintText: 'Message…',
-                              hintStyle: TextStyle(color: _kHint, fontSize: 14),
+                              hintStyle: TextStyle(
+                                color: p.textCaption,
+                                fontSize: 14,
+                              ),
                               border: InputBorder.none,
-                              contentPadding: EdgeInsets.symmetric(
+                              contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 12,
                                 vertical: 11,
                               ),
@@ -1333,13 +1376,12 @@ class _InputBar extends StatelessWidget {
                             onSubmitted: (_) => onSend(),
                           ),
                         ),
-
                         // Mic
-                        const Padding(
-                          padding: EdgeInsets.only(right: 10),
+                        Padding(
+                          padding: const EdgeInsets.only(right: 10),
                           child: Icon(
                             Icons.mic_none_rounded,
-                            color: _kMuted,
+                            color: p.textSecondary,
                             size: 20,
                           ),
                         ),
@@ -1348,7 +1390,6 @@ class _InputBar extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 10),
-
                 // Send button
                 GestureDetector(
                   onTap: sending ? null : onSend,
@@ -1364,12 +1405,10 @@ class _InputBar extends StatelessWidget {
                               end: Alignment.bottomRight,
                               colors: [_kAccentA, _kAccentB],
                             ),
-                      color: sending
-                          ? Colors.white.withValues(alpha: 0.08)
-                          : null,
+                      color: sending ? p.iconBg : null,
                     ),
                     child: sending
-                        ? const Center(
+                        ? Center(
                             child: SizedBox(
                               width: 20,
                               height: 20,

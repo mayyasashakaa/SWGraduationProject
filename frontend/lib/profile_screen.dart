@@ -6,10 +6,12 @@ import 'package:image_picker/image_picker.dart';
 import '../services/profile_api.dart';
 import '../services/community_api.dart';
 import '../widgets/profile_avatar.dart';
-import '../widgets/community_post_card.dart';
+import 'widgets/community_post_card.dart';
+
+import 'widgets/follow_list_modal.dart';
 import 'user_info_screen.dart';
 import 'community_screen.dart';
-import '../widgets/create_post_sheet.dart';
+import 'widgets/create_post_sheet.dart';
 
 // ─── Accent (same as SettingsScreen / AiCoachScreen) ─────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -88,11 +90,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   List<dynamic> _myPosts = [];
   bool _loadingPosts = true;
-
+  bool _didLoad = false;
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_didLoad) _load();
+    _didLoad = true;
   }
 
   Future<void> _load() async {
@@ -117,7 +126,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
       _user = u;
       _loading = false;
     });
-
+    // getUserData returns the raw DB row: primary key is 'user_id', not 'id'.
+    final rawUid = u['user_id'] ?? u['id'];
+    final uid = rawUid is int ? rawUid : int.tryParse(rawUid?.toString() ?? '');
+    if (uid != null && uid > 0) {
+      final statsResult = await CommunityApi.fetchUserProfile(
+        widget.token,
+        uid,
+      );
+      if (mounted && statsResult.ok && statsResult.data != null) {
+        final profileData = statsResult.data!['user'] as Map<String, dynamic>?;
+        if (profileData != null) {
+          setState(() {
+            _user!['follower_count'] = profileData['follower_count'] ?? 0;
+            _user!['following_count'] = profileData['following_count'] ?? 0;
+            _user!['post_count'] = profileData['post_count'] ?? 0;
+          });
+        }
+      }
+    }
     final posts = await CommunityApi.fetchMyPosts(widget.token);
     if (mounted) {
       setState(() {
@@ -300,6 +327,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           uploading: _uploading,
                           onPhotoTap: () => _showPhotoSheet(p),
                           onEditName: () => _showEditNameDialog(p),
+                          token: widget.token,
+                          onFollowersTap: () => showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => FollowListModal(
+                              token: widget.token,
+                              userId: _user?['user_id'] ?? _user?['id'],
+                              isFollowers: true,
+                            ),
+                          ),
+                          onFollowingTap: () => showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (_) => FollowListModal(
+                              token: widget.token,
+                              userId: _user?['user_id'] ?? _user?['id'],
+                              isFollowers: false,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 24),
 
@@ -445,6 +493,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                       ),
                                     );
                                   },
+                                  onAvatarTap: () {},
                                   cardColor: p.card,
                                   dividerColor: p.divider,
                                   textPrimary: p.textPrimary,
@@ -538,12 +587,19 @@ class _AvatarCard extends StatelessWidget {
   final bool uploading;
   final VoidCallback onPhotoTap;
   final VoidCallback onEditName;
+  final String token;
+  final VoidCallback? onFollowersTap;
+  final VoidCallback? onFollowingTap;
+
   const _AvatarCard({
     required this.palette,
     required this.user,
     required this.uploading,
     required this.onPhotoTap,
     required this.onEditName,
+    required this.token,
+    this.onFollowersTap,
+    this.onFollowingTap,
   });
 
   @override
@@ -672,6 +728,13 @@ class _AvatarCard extends StatelessWidget {
               ),
             ),
           ),
+          const SizedBox(height: 16),
+          _FollowStatsRow(
+            palette: p,
+            user: user,
+            onFollowersTap: onFollowersTap,
+            onFollowingTap: onFollowingTap,
+          ),
         ],
       ),
     );
@@ -770,7 +833,7 @@ class _StatsGrid extends StatelessWidget {
             crossAxisCount: cols,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: 1.3,
+            childAspectRatio: constraints.maxWidth > 500 ? 1.3 : 1.6,
           ),
           itemBuilder: (_, i) => _StatCard(palette: palette, item: stats[i]),
         );
@@ -1065,4 +1128,94 @@ class _ErrorView extends StatelessWidget {
       ),
     );
   }
+}
+
+class _FollowStatsRow extends StatelessWidget {
+  final _Palette palette;
+  final Map<String, dynamic> user;
+  final VoidCallback? onFollowersTap;
+  final VoidCallback? onFollowingTap;
+
+  const _FollowStatsRow({
+    required this.palette,
+    required this.user,
+    this.onFollowersTap,
+    this.onFollowingTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    final followers = (user['follower_count'] as num?)?.toInt() ?? 0;
+    final following = (user['following_count'] as num?)?.toInt() ?? 0;
+    final posts = (user['post_count'] as num?)?.toInt() ?? 0;
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _FollowStat(palette: p, value: '$posts', label: 'Posts'),
+        _FollowDivider(palette: p),
+        _FollowStat(
+          palette: p,
+          value: '$followers',
+          label: 'Followers',
+          onTap: onFollowersTap,
+        ),
+        _FollowDivider(palette: p),
+        _FollowStat(
+          palette: p,
+          value: '$following',
+          label: 'Following',
+          onTap: onFollowingTap,
+        ),
+      ],
+    );
+  }
+}
+
+class _FollowStat extends StatelessWidget {
+  final _Palette palette;
+  final String value, label;
+  final VoidCallback? onTap;
+  const _FollowStat({
+    required this.palette,
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return GestureDetector(
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                color: p.textPrimary,
+                fontSize: 18,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(label, style: TextStyle(color: p.textSecondary, fontSize: 11)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FollowDivider extends StatelessWidget {
+  final _Palette palette;
+  const _FollowDivider({required this.palette});
+  @override
+  Widget build(BuildContext context) =>
+      Container(width: 0.5, height: 28, color: palette.divider);
 }

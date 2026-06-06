@@ -1,8 +1,15 @@
+function formatLocalYMD(dateObj) {
+  if (!(dateObj instanceof Date) || isNaN(dateObj)) return "";
+  const year = dateObj.getFullYear();
+  const month = String(dateObj.getMonth() + 1).padStart(2, "0");
+  const day = String(dateObj.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
 function ymdOffset(daysFromToday) {
   const d = new Date();
-  d.setHours(12, 0, 0, 0);
   d.setDate(d.getDate() + daysFromToday);
-  return d.toISOString().slice(0, 10);
+  return formatLocalYMD(d);
 }
 
 function lastNDays(n) {
@@ -26,7 +33,8 @@ function sum(nums) {
 function mapByDate(rows, dateKey, valueKey) {
   const m = new Map();
   for (const r of rows || []) {
-    const d = String(r[dateKey] || "").slice(0, 10);
+    const val = r[dateKey];
+    const d = val instanceof Date ? formatLocalYMD(val) : String(val || "").slice(0, 10);
     if (!d) continue;
     m.set(d, Number(r[valueKey]) || 0);
   }
@@ -198,7 +206,7 @@ async function fetchWeeklyPerformance(dbQuery, userId, user, goalsIn = {}) {
 
   const weights = (weightRows || [])
     .map((r) => ({
-      date: String(r.record_date).slice(0, 10),
+      date: r.record_date instanceof Date ? formatLocalYMD(r.record_date) : String(r.record_date).slice(0, 10),
       weight: parseFloat(r.weight),
     }))
     .filter((r) => Number.isFinite(r.weight));

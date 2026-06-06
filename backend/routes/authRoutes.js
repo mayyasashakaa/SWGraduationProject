@@ -2,10 +2,12 @@ const express = require("express");
 const router = express.Router();
 
 const authController = require("../controllers/authController");
+const subscriptionController = require("../controllers/SubscriptionController");
 const supportController = require("../controllers/supportController");
-const notificationController = require("../controllers/notificationController");
 const verifyToken = require("../middleware/verifyToken");
+const requirePro = require("../middleware/requirePro");
 
+const notificationController = require("../controllers/notificationController");
 // Register
 router.post("/register", authController.register);
 
@@ -22,6 +24,27 @@ router.post("/reset-password", authController.resetPassword);
 router.post("/updateInfo", verifyToken, authController.updateInfo);
 
 router.get("/getUserData", verifyToken, authController.getUserData);
+
+router.get(
+  "/subscription/status",
+  verifyToken,
+  subscriptionController.getStatus
+);
+router.post(
+  "/subscription/subscribe",
+  verifyToken,
+  subscriptionController.subscribe
+);
+router.post(
+  "/subscription/checkout",
+  verifyToken,
+  subscriptionController.createCheckout
+);
+router.get(
+  "/subscription/verify",
+  verifyToken,
+  subscriptionController.verifyCheckout
+);
 router.post("/profileImage", verifyToken, authController.updateProfileImage);
 router.get("/getMealsToday", verifyToken, authController.getMealsToday);
 router.get("/getExercisesToday", verifyToken, authController.getExercisesToday);
@@ -41,11 +64,16 @@ router.post(
 router.post(
   "/workout/generate",
   verifyToken,
+  requirePro,
   authController.generateMyWorkout
 );
 router.delete("/mealIntake/:id", verifyToken, authController.deleteMealIntake);
-router.post("/sendAIMessage", verifyToken, authController.sendAIMessage);
-router.post("/analyzeFood", verifyToken, authController.analyzeFood);
+router.post(
+  "/sendAIMessage",
+  verifyToken,
+  requirePro,
+  authController.sendAIMessage
+);
 
 router.get("/notifications", verifyToken, notificationController.getNotifications);
 router.patch(
@@ -58,7 +86,6 @@ router.post(
   verifyToken,
   notificationController.markAllNotificationsRead
 );
-
 // Dashboard (home data)
 router.get("/dashboard", verifyToken, authController.getDashboard);
 
@@ -70,6 +97,9 @@ router.get(
 router.get("/exercise/:id", verifyToken, authController.getExerciseById);
 router.get("/challenges", verifyToken, authController.getChallengesData);
 router.post("/joinChallenge", verifyToken, authController.joinChallenge);
+router.post("/leaveChallenge", verifyToken, authController.leaveChallenge);
+router.post("/challengeCheckIn", verifyToken, authController.checkInChallenge);
+router.post("/updateName", verifyToken, authController.updateName);
 
 // User support chat (user -> coach / nutritionist / admin)
 router.get("/support/threads", verifyToken, supportController.listUserThreads);
@@ -90,12 +120,6 @@ router.get(
   supportController.getMySupportNotifications
 );
 
-
-router.post(
-  "/support/threads/:id/video-call",
-  verifyToken,
-  supportController.createUserThreadVideoCall
-);
 router.get("/ai-chat/history", verifyToken, authController.getAiChatHistory);
 router.delete("/ai-chat/history", verifyToken, authController.clearAiChatHistory);
 router.get(
@@ -103,9 +127,11 @@ router.get(
   verifyToken,
   authController.getAiCoachWeeklyInsight
 );
-
-router.post("/leaveChallenge", verifyToken, authController.leaveChallenge);
-router.post("/challengeCheckIn", verifyToken, authController.checkInChallenge);
-
-router.patch("/updateName", verifyToken, authController.updateName);
+router.post(
+  "/support/threads/:id/video-call",
+  verifyToken,
+  requirePro,
+  supportController.createUserThreadVideoCall
+);
+router.post("/analyzeFood", verifyToken, authController.analyzeFood);
 module.exports = router;

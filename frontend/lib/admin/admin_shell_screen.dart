@@ -6,12 +6,13 @@ import '../../widgets/finesse_screen_chrome.dart';
 import 'admin_ui_shared.dart';
 import 'admin_user_detail_screen.dart';
 import 'staff_support_inbox_screen.dart';
+import 'admin_subscription_settings_screen.dart';
 
-// ─── Accent (matches HomeScreen) ─────────────────────────────────────────────
+// ─── Accent ───────────────────────────────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
 const _accentEnd = Color(0xFF9B6EFA);
 
-// ─── Palette (identical to HomeScreen / SettingsScreen) ──────────────────────
+// ─── Palette ──────────────────────────────────────────────────────────────────
 class _Palette {
   final Color scaffold, appBar, card, divider, iconBg;
   final Color textPrimary, textSecondary, textCaption;
@@ -59,7 +60,7 @@ class _Palette {
   );
 }
 
-// ─── Hover-aware tap widget (identical to HomeScreen) ────────────────────────
+// ─── Tappable ─────────────────────────────────────────────────────────────────
 class _Tappable extends StatefulWidget {
   final Widget child;
   final VoidCallback? onTap;
@@ -135,7 +136,7 @@ class _TappableState extends State<_Tappable>
   }
 }
 
-// ─── Shared card decoration ───────────────────────────────────────────────────
+// ─── Card decoration ──────────────────────────────────────────────────────────
 BoxDecoration _cardDeco(BuildContext context) {
   final p = _Palette.of(context);
   return BoxDecoration(
@@ -154,22 +155,18 @@ BoxDecoration _cardDeco(BuildContext context) {
   );
 }
 
-// ─── Section header (mirrors HomeScreen's _SectionHeader) ────────────────────
+// ─── Section header ───────────────────────────────────────────────────────────
 class _SectionHeader extends StatelessWidget {
   final String title;
   final IconData icon;
   final Color iconColor;
   final String? subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
 
   const _SectionHeader({
     required this.title,
     required this.icon,
     required this.iconColor,
     this.subtitle,
-    this.actionLabel,
-    this.onAction,
   });
 
   @override
@@ -200,26 +197,6 @@ class _SectionHeader extends StatelessWidget {
                 ),
               ),
             ),
-            if (actionLabel != null && onAction != null)
-              _Tappable(
-                onTap: onAction,
-                borderRadius: BorderRadius.circular(8),
-                hoverColor: iconColor.withValues(alpha: 0.08),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    actionLabel!,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: iconColor,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
         if (subtitle != null) ...[
@@ -241,7 +218,7 @@ class _SectionHeader extends StatelessWidget {
   }
 }
 
-// ─── Filled button ────────────────────────────────────────────────────────────
+// ─── Filled / Outline buttons ─────────────────────────────────────────────────
 class _FilledBtn extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -291,7 +268,6 @@ class _FilledBtn extends StatelessWidget {
   );
 }
 
-// ─── Outline button ───────────────────────────────────────────────────────────
 class _OutlineBtn extends StatelessWidget {
   final String label;
   final IconData icon;
@@ -336,7 +312,7 @@ class _OutlineBtn extends StatelessWidget {
   );
 }
 
-// ─── Loading / Error views ────────────────────────────────────────────────────
+// ─── Loading / Error ──────────────────────────────────────────────────────────
 class _LoadingView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -418,6 +394,426 @@ class _ErrorBanner extends StatelessWidget {
   }
 }
 
+// ─── Pane header ──────────────────────────────────────────────────────────────
+class _PaneHeader extends StatelessWidget {
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final List<Widget>? actions;
+
+  const _PaneHeader({
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    this.actions,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
+      decoration: BoxDecoration(
+        color: p.scaffold,
+        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: iconColor),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w800,
+                letterSpacing: -0.3,
+                color: p.textPrimary,
+              ),
+            ),
+          ),
+          if (actions != null) ...actions!,
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Catalog tile ─────────────────────────────────────────────────────────────
+class _CatalogTile extends StatelessWidget {
+  final String title, subtitle;
+  final IconData icon;
+  final Color accent;
+  final VoidCallback onDelete;
+
+  const _CatalogTile({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.onDelete,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = _Palette.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: p.card,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: p.divider, width: 0.5),
+        boxShadow: p.isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: accent),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: p.textPrimary,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(fontSize: 11, color: p.textCaption),
+                ),
+              ],
+            ),
+          ),
+          _Tappable(
+            onTap: onDelete,
+            borderRadius: BorderRadius.circular(8),
+            hoverColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
+            child: Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEF4444).withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: Color(0xFFEF4444),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ─── Accent FAB ───────────────────────────────────────────────────────────────
+Widget _accentFab({
+  required BuildContext context,
+  required VoidCallback onPressed,
+  required IconData icon,
+  required String label,
+  Color color = _accentStart,
+}) {
+  return _Tappable(
+    onTap: onPressed,
+    borderRadius: BorderRadius.circular(16),
+    hoverColor: color.withValues(alpha: 0.15),
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [color, color.withValues(alpha: 0.80)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: color.withValues(alpha: 0.40),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: Colors.white, size: 18),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.w800,
+              fontSize: 13,
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+// ─── Confirm delete dialog ────────────────────────────────────────────────────
+Future<bool> _confirmDelete(
+  BuildContext context, {
+  required String title,
+  required String content,
+}) async {
+  final p = _Palette.of(context);
+  return await showDialog<bool>(
+        context: context,
+        builder: (ctx) => Dialog(
+          backgroundColor: p.card,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.delete_outline_rounded,
+                    color: Color(0xFFEF4444),
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: p.textPrimary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  content,
+                  style: TextStyle(fontSize: 13, color: p.textSecondary),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _OutlineBtn(
+                        label: "Cancel",
+                        icon: Icons.close_rounded,
+                        color: p.isDark
+                            ? const Color(0x99FFFFFF)
+                            : const Color(0x99000000),
+                        onTap: () => Navigator.pop(ctx, false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: _FilledBtn(
+                        label: "Delete",
+                        icon: Icons.delete_rounded,
+                        color: const Color(0xFFEF4444),
+                        onTap: () => Navigator.pop(ctx, true),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ) ??
+      false;
+}
+
+// ─── Input Dialog ─────────────────────────────────────────────────────────────
+class _DialogField {
+  final TextEditingController controller;
+  final String label, hint;
+  final TextInputType keyboardType;
+
+  const _DialogField({
+    required this.controller,
+    required this.label,
+    this.hint = "",
+    this.keyboardType = TextInputType.text,
+  });
+}
+
+class _InputDialog extends StatelessWidget {
+  final _Palette palette;
+  final String title;
+  final IconData icon;
+  final Color iconColor;
+  final List<_DialogField> fields;
+  final String confirmLabel;
+
+  const _InputDialog({
+    required this.palette,
+    required this.title,
+    required this.icon,
+    required this.iconColor,
+    required this.fields,
+    required this.confirmLabel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Dialog(
+      backgroundColor: p.card,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: iconColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(icon, color: iconColor, size: 22),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: p.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            ...fields.map(
+              (f) => Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      f.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: p.textCaption,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: p.isDark
+                            ? const Color(0xFF252535)
+                            : const Color(0xFFF5F5F7),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.divider),
+                      ),
+                      child: TextField(
+                        controller: f.controller,
+                        keyboardType: f.keyboardType,
+                        style: TextStyle(color: p.textPrimary, fontSize: 14),
+                        decoration: InputDecoration(
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          hintText: f.hint,
+                          hintStyle: TextStyle(
+                            color: p.textCaption,
+                            fontSize: 13,
+                          ),
+                          border: InputBorder.none,
+                          focusedBorder: InputBorder.none,
+                          enabledBorder: InputBorder.none,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Expanded(
+                  child: _OutlineBtn(
+                    label: "Cancel",
+                    icon: Icons.close_rounded,
+                    color: p.isDark
+                        ? const Color(0x99FFFFFF)
+                        : const Color(0x99000000),
+                    onTap: () => Navigator.pop(context, false),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _FilledBtn(
+                    label: confirmLabel,
+                    icon: Icons.check_rounded,
+                    color: iconColor,
+                    onTap: () => Navigator.pop(context, true),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════════
 // ADMIN SHELL SCREEN
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -445,7 +841,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
   bool get _isAdmin => _vr == 'admin';
   bool get _isCoach => _vr == 'coach';
 
-  // ── role label + accent ───────────────────────────────────────────────────
   String get _roleLabel {
     if (_isAdmin) return "Admin Panel";
     if (_isCoach) return "Coach Hub";
@@ -530,7 +925,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
 
     return Scaffold(
       backgroundColor: p.scaffold,
-      // ── Top app bar ──────────────────────────────────────────────────────
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(64),
         child: Container(
@@ -594,7 +988,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                       ],
                     ),
                   ),
-                  // Support inbox button
+                  // Support inbox
                   _Tappable(
                     onTap: () => Navigator.push(
                       context,
@@ -652,7 +1046,6 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
         index: _index.clamp(0, stackChildren.length - 1),
         children: stackChildren,
       ),
-      // ── Bottom nav ───────────────────────────────────────────────────────
       bottomNavigationBar: _AdminBottomNav(
         palette: p,
         items: navItems,
@@ -757,61 +1150,6 @@ class _AdminBottomNav extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// PANE WRAPPER — shared chrome for each pane's inner scroll view
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _PaneHeader extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  final Color iconColor;
-  final List<Widget>? actions;
-
-  const _PaneHeader({
-    required this.title,
-    required this.icon,
-    required this.iconColor,
-    this.actions,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _Palette.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 16, 16, 14),
-      decoration: BoxDecoration(
-        color: p.scaffold,
-        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, size: 18, color: iconColor),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                letterSpacing: -0.3,
-                color: p.textPrimary,
-              ),
-            ),
-          ),
-          if (actions != null) ...actions!,
-        ],
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // OVERVIEW PANE
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -871,6 +1209,30 @@ class _OverviewPaneState extends State<_OverviewPane> {
           icon: Icons.insights_rounded,
           iconColor: _accentStart,
           actions: [
+            // Pro settings
+            _Tappable(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AdminSubscriptionSettingsScreen(token: widget.token),
+                ),
+              ),
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: p.iconBg,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.workspace_premium_outlined,
+                  color: p.textSecondary,
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 6),
             _Tappable(
               onTap: _load,
               child: Container(
@@ -922,7 +1284,7 @@ class _OverviewPaneState extends State<_OverviewPane> {
                           icon: Icons.table_chart_rounded,
                           iconColor: const Color(0xFF6366F1),
                           subtitle:
-                              "Row counts per table · em dash (—) if missing",
+                              "Row counts per table · em dash (—) if the table is missing",
                         ),
                         const SizedBox(height: 12),
                         _TableCountCard(tableCounts: _stats!["tableCounts"]),
@@ -946,6 +1308,9 @@ class _KpiGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final sub = stats["subscription"] is Map
+        ? stats["subscription"] as Map
+        : null;
     final tiles = [
       _KpiData(
         icon: Icons.people_alt_rounded,
@@ -975,13 +1340,28 @@ class _KpiGrid extends StatelessWidget {
         hint: "Last 7 days",
         accent: const Color(0xFF22C55E),
       ),
+      if (sub != null) ...[
+        _KpiData(
+          icon: Icons.hourglass_top_rounded,
+          value: "${sub["trialActive"] ?? 0}",
+          title: "Pro trials active",
+          hint: "Users in free trial",
+          accent: const Color(0xFFF59E0B),
+        ),
+        _KpiData(
+          icon: Icons.payments_rounded,
+          value: "${sub["paidActive"] ?? 0}",
+          title: "Paid Pro active",
+          hint: "Paid or admin-granted",
+          accent: const Color(0xFF10B981),
+        ),
+      ],
     ];
 
     return LayoutBuilder(
-      builder: (ctx, constraints) {
-        final cols = constraints.maxWidth >= 440 ? 2 : 2;
+      builder: (ctx, c) {
         const gap = 12.0;
-        final w = (constraints.maxWidth - gap * (cols - 1)) / cols;
+        final w = (c.maxWidth - gap) / 2;
         return Wrap(
           spacing: gap,
           runSpacing: gap,
@@ -1088,16 +1468,14 @@ class _TableCountCardState extends State<_TableCountCard> {
 
   List<MapEntry<dynamic, dynamic>> get _entries {
     if (widget.tableCounts is! Map) return [];
-    final e = (widget.tableCounts as Map).entries.toList()
+    return (widget.tableCounts as Map).entries.toList()
       ..sort((a, b) => a.key.toString().compareTo(b.key.toString()));
-    return e;
   }
 
   @override
   Widget build(BuildContext context) {
     final p = _Palette.of(context);
     final entries = _entries;
-
     return Container(
       decoration: _cardDeco(context),
       child: Column(
@@ -1156,64 +1534,60 @@ class _TableCountCardState extends State<_TableCountCard> {
                         final v = e.value;
                         final s = v == null ? "—" : v.toString();
                         final isMissing = v == null;
-                        return _Tappable(
-                          borderRadius: BorderRadius.circular(0),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 11,
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        prettyTableLabel(key),
-                                        style: TextStyle(
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w700,
-                                          color: p.textPrimary,
-                                        ),
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 11,
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      prettyTableLabel(key),
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: p.textPrimary,
                                       ),
-                                      Text(
-                                        key,
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          color: p.textCaption,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: isMissing
-                                        ? const Color(
-                                            0xFFEF4444,
-                                          ).withValues(alpha: 0.12)
-                                        : _accentStart.withValues(alpha: 0.10),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    s,
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w800,
-                                      color: isMissing
-                                          ? const Color(0xFFEF4444)
-                                          : p.textPrimary,
                                     ),
+                                    Text(
+                                      key,
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        color: p.textCaption,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isMissing
+                                      ? const Color(
+                                          0xFFEF4444,
+                                        ).withValues(alpha: 0.12)
+                                      : _accentStart.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  s,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: isMissing
+                                        ? const Color(0xFFEF4444)
+                                        : p.textPrimary,
                                   ),
                                 ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                         );
                       }),
@@ -1329,7 +1703,6 @@ class _MembersPaneState extends State<_MembersPane> {
               ? _LoadingView()
               : Column(
                   children: [
-                    // Search bar
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
                       child: Column(
@@ -1347,7 +1720,6 @@ class _MembersPaneState extends State<_MembersPane> {
                                 "Search by name, email, id, goal, or role · tap a row for full profile",
                           ),
                           const SizedBox(height: 12),
-                          // Search field styled to match palette
                           Container(
                             decoration: BoxDecoration(
                               color: p.card,
@@ -1417,7 +1789,6 @@ class _MembersPaneState extends State<_MembersPane> {
                         ],
                       ),
                     ),
-                    // List
                     Expanded(
                       child: RefreshIndicator(
                         color: _accentStart,
@@ -1525,7 +1896,6 @@ class _MemberTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            // Avatar
             Container(
               width: 46,
               height: 46,
@@ -1545,7 +1915,6 @@ class _MemberTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 14),
-            // Info
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1570,7 +1939,6 @@ class _MemberTile extends StatelessWidget {
                   const SizedBox(height: 7),
                   Row(
                     children: [
-                      // ID badge
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -1590,7 +1958,6 @@ class _MemberTile extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 6),
-                      // Role badge
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 8,
@@ -1631,7 +1998,7 @@ class _MemberTile extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// LIBRARY PANE (admin full catalog)
+// LIBRARY PANE
 // ═══════════════════════════════════════════════════════════════════════════════
 
 class _LibraryPane extends StatefulWidget {
@@ -1663,7 +2030,6 @@ class _LibraryPaneState extends State<_LibraryPane>
     final p = _Palette.of(context);
     return Column(
       children: [
-        // Pane header with tabs
         Container(
           decoration: BoxDecoration(
             color: p.appBar,
@@ -1833,232 +2199,6 @@ class _NutritionCatalogPaneState extends State<_NutritionCatalogPane>
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// SHARED: catalog list template
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/// Generic list item for catalog tabs — consistent card style.
-class _CatalogTile extends StatelessWidget {
-  final String title, subtitle;
-  final IconData icon;
-  final Color accent;
-  final VoidCallback onDelete;
-
-  const _CatalogTile({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.accent,
-    required this.onDelete,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = _Palette.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: p.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.divider, width: 0.5),
-        boxShadow: p.isDark
-            ? null
-            : [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(icon, size: 20, color: accent),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: p.textPrimary,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  subtitle,
-                  style: TextStyle(fontSize: 11, color: p.textCaption),
-                ),
-              ],
-            ),
-          ),
-          _Tappable(
-            onTap: onDelete,
-            borderRadius: BorderRadius.circular(8),
-            hoverColor: const Color(0xFFEF4444).withValues(alpha: 0.08),
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEF4444).withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: const Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: Color(0xFFEF4444),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ─── FAB styled to match accent ───────────────────────────────────────────────
-Widget _accentFab({
-  required BuildContext context,
-  required VoidCallback onPressed,
-  required IconData icon,
-  required String label,
-  Color color = _accentStart,
-}) {
-  return _Tappable(
-    onTap: onPressed,
-    borderRadius: BorderRadius.circular(16),
-    hoverColor: color.withValues(alpha: 0.15),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [color, color.withValues(alpha: 0.80)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.40),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ─── Confirm delete dialog ────────────────────────────────────────────────────
-Future<bool> _confirmDelete(
-  BuildContext context, {
-  required String title,
-  required String content,
-}) async {
-  final p = _Palette.of(context);
-  return await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          backgroundColor: p.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Color(0xFFEF4444),
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: p.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  content,
-                  style: TextStyle(fontSize: 13, color: p.textSecondary),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _OutlineBtn(
-                        label: "Cancel",
-                        icon: Icons.close_rounded,
-                        color: p.isDark
-                            ? const Color(0x99FFFFFF)
-                            : const Color(0x99000000),
-                        onTap: () => Navigator.pop(ctx, false),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: _FilledBtn(
-                        label: "Delete",
-                        icon: Icons.delete_rounded,
-                        color: const Color(0xFFEF4444),
-                        onTap: () => Navigator.pop(ctx, true),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ) ??
-      false;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
 // MEALS LIST TAB
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -2149,21 +2289,18 @@ class _MealsListTabState extends State<_MealsListTab> {
             itemBuilder: (_, i) {
               final m = Map<String, dynamic>.from(_rows[i] as Map);
               final id = (m["meal_id"] as num?)?.toInt() ?? 0;
-              final name = m["name"]?.toString() ?? "?";
-              final cal = m["calories"]?.toString() ?? "0";
               return _CatalogTile(
-                title: name,
-                subtitle: "id $id · $cal kcal",
+                title: m["name"]?.toString() ?? "?",
+                subtitle: "id $id · ${m["calories"] ?? "0"} kcal",
                 icon: Icons.lunch_dining_rounded,
                 accent: const Color(0xFFEA580C),
                 onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await _confirmDelete(
+                  if (await _confirmDelete(
                     context,
                     title: "Delete meal?",
-                    content: name,
-                  );
-                  if (c) {
+                    content: m["name"]?.toString() ?? "",
+                  )) {
                     try {
                       await AdminApiService.deleteMeal(widget.token, id);
                       _load();
@@ -2289,12 +2426,11 @@ class _ExercisesListTabState extends State<_ExercisesListTab> {
                 accent: const Color(0xFFF59E0B),
                 onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await _confirmDelete(
+                  if (await _confirmDelete(
                     context,
                     title: "Delete exercise?",
                     content: name,
-                  );
-                  if (c) {
+                  )) {
                     try {
                       await AdminApiService.deleteExercise(widget.token, id);
                       _load();
@@ -2425,12 +2561,11 @@ class _ChallengesListTabState extends State<_ChallengesListTab> {
                 accent: const Color(0xFFEAB308),
                 onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final c = await _confirmDelete(
+                  if (await _confirmDelete(
                     context,
                     title: "Delete challenge?",
                     content: title,
-                  );
-                  if (c) {
+                  )) {
                     try {
                       await AdminApiService.deleteChallenge(widget.token, id);
                       _load();
@@ -2551,12 +2686,11 @@ class _FoodCatTabState extends State<_FoodCatTab> {
                 accent: const Color(0xFF10B981),
                 onDelete: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final ok2 = await _confirmDelete(
+                  if (await _confirmDelete(
                     context,
                     title: "Delete category?",
                     content: name,
-                  );
-                  if (ok2) {
+                  )) {
                     try {
                       await AdminApiService.deleteFoodCategory(
                         widget.token,
@@ -2833,155 +2967,6 @@ class _AssignTabState extends State<_AssignTab> {
           ),
         ),
       ],
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// REUSABLE INPUT DIALOG
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _DialogField {
-  final TextEditingController controller;
-  final String label, hint;
-  final TextInputType keyboardType;
-
-  const _DialogField({
-    required this.controller,
-    required this.label,
-    this.hint = "",
-    this.keyboardType = TextInputType.text,
-  });
-}
-
-class _InputDialog extends StatelessWidget {
-  final _Palette palette;
-  final String title;
-  final IconData icon;
-  final Color iconColor;
-  final List<_DialogField> fields;
-  final String confirmLabel;
-
-  const _InputDialog({
-    required this.palette,
-    required this.title,
-    required this.icon,
-    required this.iconColor,
-    required this.fields,
-    required this.confirmLabel,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final p = palette;
-    return Dialog(
-      backgroundColor: p.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: iconColor.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: p.textPrimary,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            ...fields.map(
-              (f) => Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      f.label,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: p.textCaption,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: p.isDark
-                            ? const Color(0xFF252535)
-                            : const Color(0xFFF5F5F7),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.divider),
-                      ),
-                      child: TextField(
-                        controller: f.controller,
-                        keyboardType: f.keyboardType,
-                        style: TextStyle(color: p.textPrimary, fontSize: 14),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 12,
-                          ),
-                          hintText: f.hint,
-                          hintStyle: TextStyle(
-                            color: p.textCaption,
-                            fontSize: 13,
-                          ),
-                          border: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: _OutlineBtn(
-                    label: "Cancel",
-                    icon: Icons.close_rounded,
-                    color: p.isDark
-                        ? const Color(0x99FFFFFF)
-                        : const Color(0x99000000),
-                    onTap: () => Navigator.pop(context, false),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _FilledBtn(
-                    label: confirmLabel,
-                    icon: Icons.check_rounded,
-                    color: iconColor,
-                    onTap: () => Navigator.pop(context, true),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../services/community_api.dart';
+import '../services/community_json.dart';
 
 const _accentStart = Color(0xFF7C6EFA);
 const _colorRed = Color(0xFFEF4444);
@@ -13,28 +14,36 @@ class CommunityPostCard extends StatefulWidget {
   final Map<String, dynamic> post;
   final bool isLiking;
   final VoidCallback onLike;
-  final VoidCallback onDelete;
+  final VoidCallback? onDelete;
   final VoidCallback onComment;
+  final VoidCallback? onFollow;
+  final bool showFollow;
+  final bool isFollowing;
   final Color cardColor;
   final Color dividerColor;
   final Color textPrimary;
   final Color textSecondary;
   final Color textCaption;
   final bool hasShadow;
+  final VoidCallback? onAvatarTap;
 
   const CommunityPostCard({
     super.key,
     required this.post,
     required this.isLiking,
     required this.onLike,
-    required this.onDelete,
+    this.onDelete,
     required this.onComment,
+    this.onFollow,
+    this.showFollow = false,
+    this.isFollowing = false,
     required this.cardColor,
     required this.dividerColor,
     required this.textPrimary,
     required this.textSecondary,
     required this.textCaption,
     required this.hasShadow,
+    this.onAvatarTap,
   });
 
   @override
@@ -132,8 +141,12 @@ class _CommunityPostCardState extends State<CommunityPostCard>
     final String? userAvatar = post['user_avatar'] as String?;
     final String userName = post['user_name']?.toString() ?? 'User';
     final String postType = post['post_type']?.toString() ?? 'general';
-    final int userLevel = (post['user_level'] as num?)?.toInt() ?? 1;
-    final String levelTitle = post['user_level_title']?.toString() ?? 'Beginner';
+    final int userLevel = CommunityJson.asInt(post['user_level']);
+    final levelShown = userLevel > 0 ? userLevel : 1;
+    final String levelTitle =
+        post['user_level_title']?.toString() ?? 'Beginner';
+    final bool isOwn = CommunityJson.asBool(post['is_own_post']);
+    final int followers = CommunityJson.asInt(post['follower_count']);
 
     return Container(
       decoration: BoxDecoration(
@@ -159,77 +172,125 @@ class _CommunityPostCardState extends State<CommunityPostCard>
             child: Row(
               children: [
                 // Avatar
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: _accentStart.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                    image: userAvatar != null && userAvatar.startsWith('data:')
-                        ? DecorationImage(
-                            image: MemoryImage(
-                              base64Decode(userAvatar.split(',').last),
-                            ),
-                            fit: BoxFit.cover,
+                GestureDetector(
+                  onTap: widget.onAvatarTap,
+                  child: Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: _accentStart.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(14),
+                      image:
+                          userAvatar != null && userAvatar.startsWith('data:')
+                          ? DecorationImage(
+                              image: MemoryImage(
+                                base64Decode(userAvatar.split(',').last),
+                              ),
+                              fit: BoxFit.cover,
+                            )
+                          : null,
+                    ),
+                    child: userAvatar == null || !userAvatar.startsWith('data:')
+                        ? const Icon(
+                            Icons.person_rounded,
+                            color: _accentStart,
+                            size: 22,
                           )
                         : null,
                   ),
-                  child: userAvatar == null || !userAvatar.startsWith('data:')
-                      ? const Icon(
-                          Icons.person_rounded,
-                          color: _accentStart,
-                          size: 22,
-                        )
-                      : null,
                 ),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        userName,
-                        style: TextStyle(
-                          color: widget.textPrimary,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: -0.2,
+                  child: GestureDetector(
+                    onTap: widget.onAvatarTap,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          userName,
+                          style: TextStyle(
+                            color: widget.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _accentStart.withValues(alpha: 0.10),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              'Lv$userLevel $levelTitle',
-                              style: const TextStyle(
-                                color: _accentStart,
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                        const SizedBox(height: 2),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _accentStart.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Lv$levelShown $levelTitle',
+                                style: const TextStyle(
+                                  color: _accentStart,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            _timeAgo(post['created_at']?.toString()),
-                            style: TextStyle(
-                              color: widget.textCaption,
-                              fontSize: 11,
+                            const SizedBox(width: 6),
+                            Text(
+                              _timeAgo(post['created_at']?.toString()),
+                              style: TextStyle(
+                                color: widget.textCaption,
+                                fontSize: 11,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ],
+                            if (followers > 0) ...[
+                              const SizedBox(width: 6),
+                              Text(
+                                '· $followers followers',
+                                style: TextStyle(
+                                  color: widget.textCaption,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
+                if (widget.showFollow && !isOwn && widget.onFollow != null)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: TextButton(
+                      onPressed: widget.onFollow,
+                      style: TextButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        backgroundColor: widget.isFollowing
+                            ? _accentStart.withValues(alpha: 0.12)
+                            : widget.textCaption.withValues(alpha: 0.08),
+                        foregroundColor: widget.isFollowing
+                            ? _accentStart
+                            : widget.textSecondary,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: Text(
+                        widget.isFollowing ? 'Following' : 'Follow',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
                 // Post type badge
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -241,7 +302,7 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Row(
-                     mainAxisSize: MainAxisSize.min,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         _postTypeIcon(postType),
@@ -260,30 +321,33 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                     ],
                   ),
                 ),
-                // Delete menu (only for own posts - handled via callback existence or just general popup)
-                // Actually, let's keep it but maybe the parent can pass null to onDelete if not own post
-                PopupMenuButton<String>(
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    color: widget.textCaption,
-                    size: 20,
-                  ),
-                  onSelected: (val) {
-                    if (val == 'delete') widget.onDelete();
-                  },
-                  itemBuilder: (_) => [
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Row(
-                        children: [
-                          Icon(Icons.delete_outline, size: 18, color: _colorRed),
-                          SizedBox(width: 8),
-                          Text('Delete'),
-                        ],
-                      ),
+                if (isOwn && widget.onDelete != null)
+                  PopupMenuButton<String>(
+                    icon: Icon(
+                      Icons.more_horiz_rounded,
+                      color: widget.textCaption,
+                      size: 20,
                     ),
-                  ],
-                ),
+                    onSelected: (val) {
+                      if (val == 'delete') widget.onDelete!();
+                    },
+                    itemBuilder: (_) => [
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.delete_outline,
+                              size: 18,
+                              color: _colorRed,
+                            ),
+                            SizedBox(width: 8),
+                            Text('Delete'),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -452,18 +516,27 @@ class _CommentsSheetState extends State<CommentsSheet> {
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.of(context).viewInsets.bottom;
-    
-    // We will use standard theme colors so we don't depend on _Palette
+
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? const Color(0xFF1E1E2E) : const Color(0xFFFFFFFF);
-    final dividerColor = isDark ? const Color(0x0FFFFFFF) : const Color(0x14000000);
-    final textPrimary = isDark ? const Color(0xDEFFFFFF) : const Color(0xFF111111);
-    final textSecondary = isDark ? const Color(0x99FFFFFF) : const Color(0x99000000);
-    final textCaption = isDark ? const Color(0x55FFFFFF) : const Color(0x55000000);
+    final cardColor = isDark
+        ? const Color(0xFF1E1E2E)
+        : const Color(0xFFFFFFFF);
+    final dividerColor = isDark
+        ? const Color(0x0FFFFFFF)
+        : const Color(0x14000000);
+    final textPrimary = isDark
+        ? const Color(0xDEFFFFFF)
+        : const Color(0xFF111111);
+    final textSecondary = isDark
+        ? const Color(0x99FFFFFF)
+        : const Color(0x99000000);
+    final textCaption = isDark
+        ? const Color(0x55FFFFFF)
+        : const Color(0x55000000);
     final iconBg = isDark ? const Color(0xFF252535) : const Color(0xFFF0F0F5);
 
     return Container(
-      margin: const EdgeInsets.only(top: 60), // leave space at top
+      margin: const EdgeInsets.only(top: 60),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
@@ -474,7 +547,6 @@ class _CommentsSheetState extends State<CommentsSheet> {
           child: Column(
             children: [
               const SizedBox(height: 16),
-              // Handle
               Center(
                 child: Container(
                   width: 36,
@@ -500,98 +572,134 @@ class _CommentsSheetState extends State<CommentsSheet> {
               Expanded(
                 child: _loading
                     ? const Center(
-                        child: CircularProgressIndicator(color: _accentStart))
+                        child: CircularProgressIndicator(color: _accentStart),
+                      )
                     : _comments.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No comments yet. Be the first!',
-                              style: TextStyle(color: textSecondary),
+                    ? Center(
+                        child: Text(
+                          'No comments yet. Be the first!',
+                          style: TextStyle(color: textSecondary),
+                        ),
+                      )
+                    : ListView.builder(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        itemCount: _comments.length,
+                        itemBuilder: (_, i) {
+                          final raw = _comments[i];
+                          final c = raw is Map
+                              ? Map<String, dynamic>.from(raw as Map)
+                              : <String, dynamic>{};
+                          final avatar = c['user_avatar'] as String?;
+                          final name = c['user_name'] as String? ?? 'User';
+                          final lvl = (c['user_level'] as num?)?.toInt();
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 12,
                             ),
-                          )
-                        : ListView.builder(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            itemCount: _comments.length,
-                            itemBuilder: (_, i) {
-                              final c = _comments[i];
-                              final avatar = c['user_avatar'] as String?;
-                              final name = c['user_name'] as String? ?? 'User';
-                              return Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 20,
-                                  vertical: 12,
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 36,
+                                  height: 36,
+                                  decoration: BoxDecoration(
+                                    color: _accentStart.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(12),
+                                    image:
+                                        avatar != null &&
+                                            avatar.startsWith('data:')
+                                        ? DecorationImage(
+                                            image: MemoryImage(
+                                              base64Decode(
+                                                avatar.split(',').last,
+                                              ),
+                                            ),
+                                            fit: BoxFit.cover,
+                                          )
+                                        : null,
+                                  ),
+                                  child:
+                                      avatar == null ||
+                                          !avatar.startsWith('data:')
+                                      ? const Icon(
+                                          Icons.person_rounded,
+                                          color: _accentStart,
+                                          size: 18,
+                                        )
+                                      : null,
                                 ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      width: 36,
-                                      height: 36,
-                                      decoration: BoxDecoration(
-                                        color: _accentStart.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
-                                        image: avatar != null &&
-                                                avatar.startsWith('data:')
-                                            ? DecorationImage(
-                                                image: MemoryImage(
-                                                  base64Decode(
-                                                      avatar.split(',').last),
-                                                ),
-                                                fit: BoxFit.cover,
-                                              )
-                                            : null,
-                                      ),
-                                      child: avatar == null ||
-                                              !avatar.startsWith('data:')
-                                          ? const Icon(
-                                              Icons.person_rounded,
-                                              color: _accentStart,
-                                              size: 18,
-                                            )
-                                          : null,
-                                    ),
-                                    const SizedBox(width: 12),
-                                    Expanded(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
                                         children: [
-                                          Row(
-                                            children: [
-                                              Text(
-                                                name,
-                                                style: TextStyle(
-                                                  color: textPrimary,
-                                                  fontWeight: FontWeight.w600,
-                                                  fontSize: 13,
-                                                ),
-                                              ),
-                                              const SizedBox(width: 8),
-                                              Text(
-                                                _timeAgo(c['created_at']),
-                                                style: TextStyle(
-                                                  color: textCaption,
-                                                  fontSize: 11,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          const SizedBox(height: 4),
                                           Text(
-                                            c['content'] ?? '',
+                                            name,
                                             style: TextStyle(
-                                              color: textSecondary,
-                                              fontSize: 14,
-                                              height: 1.4,
+                                              color: textPrimary,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 13,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          if (lvl != null)
+                                            Container(
+                                              margin: const EdgeInsets.only(
+                                                right: 6,
+                                              ),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal: 5,
+                                                    vertical: 1,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: _accentStart.withValues(
+                                                  alpha: 0.1,
+                                                ),
+                                                borderRadius:
+                                                    BorderRadius.circular(4),
+                                              ),
+                                              child: Text(
+                                                'Lv$lvl',
+                                                style: const TextStyle(
+                                                  color: _accentStart,
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                            ),
+                                          Text(
+                                            _timeAgo(
+                                              c['created_at']?.toString(),
+                                            ),
+                                            style: TextStyle(
+                                              color: textCaption,
+                                              fontSize: 11,
                                             ),
                                           ),
                                         ],
                                       ),
-                                    ),
-                                  ],
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        c['content'] ?? '',
+                                        style: TextStyle(
+                                          color: textSecondary,
+                                          fontSize: 14,
+                                          height: 1.4,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              );
-                            },
-                          ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
               ),
               Divider(color: dividerColor, height: 1),
               Padding(

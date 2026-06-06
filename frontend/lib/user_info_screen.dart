@@ -503,6 +503,29 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
                           _goalTargetDate ?? now.add(const Duration(days: 30)),
                       firstDate: now.add(const Duration(days: 21)),
                       lastDate: now.add(const Duration(days: 730)),
+                      builder: (context, child) {
+                        return Theme(
+                          data: Theme.of(context).copyWith(
+                            colorScheme: const ColorScheme.light(
+                              primary: Color(0xFF7C6EFA),
+                              onPrimary: Colors.white,
+                              surface: Colors.white,
+                              onSurface: Color(0xFF111111),
+                            ),
+                            dialogTheme: DialogThemeData(
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                            ),
+                            textButtonTheme: TextButtonThemeData(
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF7C6EFA),
+                              ),
+                            ),
+                          ),
+                          child: child!,
+                        );
+                      },
                     );
                     if (picked != null) {
                       setState(() => _goalTargetDate = picked);
@@ -981,12 +1004,20 @@ class _DateRow extends StatelessWidget {
         Expanded(
           child: GestureDetector(
             onTap: onPick,
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
-                color: p.fieldFill,
+                color: date != null
+                    ? const Color(0xFFEF4444).withValues(alpha: 0.06)
+                    : p.fieldFill,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: p.fieldBorder, width: 0.5),
+                border: Border.all(
+                  color: date != null
+                      ? const Color(0xFFEF4444).withValues(alpha: 0.40)
+                      : p.fieldBorder,
+                  width: date != null ? 1.5 : 0.5,
+                ),
               ),
               child: Row(
                 children: [
@@ -1009,8 +1040,13 @@ class _DateRow extends StatelessWidget {
                         ? 'Goal date — optional'
                         : 'Goal date: ${_ymd(date!)}',
                     style: TextStyle(
-                      color: date == null ? p.textCaption : p.textPrimary,
+                      color: date == null
+                          ? p.textCaption
+                          : const Color(0xFFEF4444),
                       fontSize: 14,
+                      fontWeight: date != null
+                          ? FontWeight.w600
+                          : FontWeight.normal,
                     ),
                   ),
                 ],

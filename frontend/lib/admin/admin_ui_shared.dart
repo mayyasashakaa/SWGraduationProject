@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 
-// ─── Accent (matches HomeScreen) ─────────────────────────────────────────────
-const _accentStart = Color(0xFF7C6EFA);
-const _accentEnd = Color(0xFF9B6EFA);
+import '../../theme/finesse_brand.dart';
+import '../../theme/finesse_theme.dart';
+import '../../widgets/finesse_screen_chrome.dart';
 
-// ─── Palette (identical to HomeScreen / SettingsScreen) ──────────────────────
-class _Palette {
+// ─── Accent ───────────────────────────────────────────────────────────────────
+const _accentStart = Color(0xFF7C6EFA);
+
+// ─── Palette (shared across all admin screens) ────────────────────────────────
+class AdminPalette {
   final Color scaffold, appBar, card, divider, iconBg;
   final Color textPrimary, textSecondary, textCaption;
   final bool isDark;
 
-  const _Palette({
+  const AdminPalette({
     required this.scaffold,
     required this.appBar,
     required this.card,
@@ -22,12 +25,12 @@ class _Palette {
     required this.isDark,
   });
 
-  factory _Palette.of(BuildContext context) {
+  factory AdminPalette.of(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return dark ? _Palette._dark() : _Palette._light();
+    return dark ? AdminPalette._dark() : AdminPalette._light();
   }
 
-  factory _Palette._dark() => const _Palette(
+  factory AdminPalette._dark() => const AdminPalette(
     scaffold: Color(0xFF0F0F14),
     appBar: Color(0xFF0F0F14),
     card: Color(0xFF1E1E2E),
@@ -39,7 +42,7 @@ class _Palette {
     isDark: true,
   );
 
-  factory _Palette._light() => const _Palette(
+  factory AdminPalette._light() => const AdminPalette(
     scaffold: Color(0xFFF5F5F7),
     appBar: Color(0xFFFFFFFF),
     card: Color(0xFFFFFFFF),
@@ -52,10 +55,7 @@ class _Palette {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// PUBLIC HELPERS — role checks & labels (unchanged logic, same signatures)
-// ═══════════════════════════════════════════════════════════════════════════════
-
+// ─── Role helpers ─────────────────────────────────────────────────────────────
 bool finesseStaffHubEligible(String? role) {
   final r = (role ?? "").trim().toLowerCase();
   return r == "admin" || r == "coach" || r == "nutritionist";
@@ -74,7 +74,7 @@ String finesseStaffRoleLabel(String? role) {
   }
 }
 
-/// Human-readable labels for DB table keys in admin overview.
+/// Human-readable labels for DB table keys.
 String prettyTableLabel(String key) {
   const map = {
     "users": "Users",
@@ -101,41 +101,21 @@ String prettyTableLabel(String key) {
   return map[key] ?? key.replaceAll("_", " ");
 }
 
-String staffHubSubtitle(String role) {
-  switch (role.trim().toLowerCase()) {
-    case 'admin':
-      return 'Overview, members & full catalog';
-    case 'coach':
-      return 'Members & exercise library';
-    case 'nutritionist':
-      return 'Members, meals & food categories';
-    default:
-      return 'Staff workspace';
-  }
-}
+// ─── Scaffold background ──────────────────────────────────────────────────────
+Color adminScaffoldBg(BuildContext context) =>
+    AdminPalette.of(context).scaffold;
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminScaffoldBg — now uses _Palette directly
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Color adminScaffoldBg(BuildContext context) => _Palette.of(context).scaffold;
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminSectionHeader — redesigned to match _SectionHeader from HomeScreen
-// ═══════════════════════════════════════════════════════════════════════════════
-
+// ─── Section header ───────────────────────────────────────────────────────────
+/// Shared section header used across all admin panes — matches the new design system.
 Widget adminSectionHeader(
   BuildContext context, {
   required String title,
   String? subtitle,
   IconData? icon,
   Color? iconColor,
-  String? actionLabel,
-  VoidCallback? onAction,
 }) {
-  final p = _Palette.of(context);
+  final p = AdminPalette.of(context);
   final color = iconColor ?? _accentStart;
-
   return Padding(
     padding: const EdgeInsets.only(top: 8, bottom: 10),
     child: Column(
@@ -150,7 +130,7 @@ Widget adminSectionHeader(
                   color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 16, color: color),
+                child: Icon(icon, size: 17, color: color),
               ),
               const SizedBox(width: 10),
             ],
@@ -165,31 +145,12 @@ Widget adminSectionHeader(
                 ),
               ),
             ),
-            if (actionLabel != null && onAction != null)
-              _AdminTappable(
-                onTap: onAction,
-                borderRadius: BorderRadius.circular(8),
-                hoverColor: color.withValues(alpha: 0.08),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  child: Text(
-                    actionLabel,
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: color,
-                    ),
-                  ),
-                ),
-              ),
           ],
         ),
-        if (subtitle != null && subtitle.isNotEmpty)
+        if (subtitle != null && subtitle.isNotEmpty) ...[
+          const SizedBox(height: 4),
           Padding(
-            padding: EdgeInsets.only(top: 4, left: icon != null ? 34 : 0),
+            padding: EdgeInsets.only(left: icon != null ? 35 : 0),
             child: Text(
               subtitle,
               style: TextStyle(
@@ -199,15 +160,13 @@ Widget adminSectionHeader(
               ),
             ),
           ),
+        ],
       ],
     ),
   );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminKpiCard — redesigned to match _StatCard accent style from HomeScreen
-// ═══════════════════════════════════════════════════════════════════════════════
-
+// ─── KPI card ─────────────────────────────────────────────────────────────────
 Widget adminKpiCard(
   BuildContext context, {
   required IconData icon,
@@ -216,20 +175,19 @@ Widget adminKpiCard(
   required String hint,
   Color? accent,
 }) {
-  final p = _Palette.of(context);
-  final accentColor = accent ?? _accentStart;
-
+  final p = AdminPalette.of(context);
+  final color = accent ?? _accentStart;
   return Container(
     padding: const EdgeInsets.all(16),
     decoration: BoxDecoration(
       color: p.card,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: accentColor.withValues(alpha: 0.22)),
+      border: Border.all(color: color.withValues(alpha: 0.22)),
       boxShadow: p.isDark
           ? null
           : [
               BoxShadow(
-                color: accentColor.withValues(alpha: 0.09),
+                color: color.withValues(alpha: 0.09),
                 blurRadius: 14,
                 offset: const Offset(0, 5),
               ),
@@ -241,10 +199,10 @@ Widget adminKpiCard(
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: accentColor.withValues(alpha: 0.14),
+            color: color.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(10),
           ),
-          child: Icon(icon, size: 18, color: accentColor),
+          child: Icon(icon, size: 18, color: color),
         ),
         const SizedBox(height: 12),
         Text(
@@ -252,9 +210,9 @@ Widget adminKpiCard(
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.w900,
+            color: p.textPrimary,
             letterSpacing: -0.8,
             height: 1,
-            color: p.textPrimary,
           ),
         ),
         const SizedBox(height: 4),
@@ -266,7 +224,6 @@ Widget adminKpiCard(
             color: p.textPrimary,
           ),
         ),
-        const SizedBox(height: 2),
         Text(
           hint,
           style: TextStyle(fontSize: 11, height: 1.25, color: p.textCaption),
@@ -276,41 +233,67 @@ Widget adminKpiCard(
   );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminPanelDecoration — palette-aware card decoration
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Decoration adminPanelDecoration(BuildContext context) {
-  final p = _Palette.of(context);
+// ─── Panel decoration ─────────────────────────────────────────────────────────
+Decoration adminPanelDecoration(BuildContext context, {Color? accentBorder}) {
+  final p = AdminPalette.of(context);
   return BoxDecoration(
     color: p.card,
-    borderRadius: BorderRadius.circular(20),
-    border: Border.all(color: p.divider, width: 0.5),
+    borderRadius: BorderRadius.circular(18),
+    border: Border.all(
+      color: accentBorder?.withValues(alpha: 0.22) ?? p.divider,
+      width: 0.5,
+    ),
     boxShadow: p.isDark
         ? null
         : [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 10,
+              offset: const Offset(0, 3),
             ),
           ],
   );
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// staffHubAppBar — palette-aware, replaces gradient-only version
-// ═══════════════════════════════════════════════════════════════════════════════
+// ─── Staff role helpers (role labels + subtitle) ──────────────────────────────
+String staffHubSubtitle(String role) {
+  switch (role.trim().toLowerCase()) {
+    case 'admin':
+      return 'Overview, members & full catalog';
+    case 'coach':
+      return 'Members & exercise library';
+    case 'nutritionist':
+      return 'Members, meals & food categories';
+    default:
+      return 'Staff workspace';
+  }
+}
 
+// ─── Staff hub app bar (kept for backward compatibility) ──────────────────────
+/// Returns a custom PreferredSizeWidget matching the new design palette.
 PreferredSizeWidget staffHubAppBar(
   BuildContext context, {
   required String viewerRole,
   List<Widget>? actions,
 }) {
-  final p = _Palette.of(context);
+  final p = AdminPalette.of(context);
   final label = finesseStaffRoleLabel(viewerRole);
-  final roleAccent = _roleAccentColor(viewerRole);
-  final roleIcon = _roleIconData(viewerRole);
+
+  Color roleAccent;
+  IconData roleIcon;
+  switch (viewerRole.trim().toLowerCase()) {
+    case 'coach':
+      roleAccent = const Color(0xFFF59E0B);
+      roleIcon = Icons.fitness_center_rounded;
+      break;
+    case 'nutritionist':
+      roleAccent = const Color(0xFF10B981);
+      roleIcon = Icons.restaurant_menu_rounded;
+      break;
+    default:
+      roleAccent = _accentStart;
+      roleIcon = Icons.admin_panel_settings_rounded;
+  }
 
   return PreferredSize(
     preferredSize: const Size.fromHeight(64),
@@ -325,7 +308,6 @@ PreferredSizeWidget staffHubAppBar(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(
             children: [
-              // Role icon badge
               Container(
                 width: 40,
                 height: 40,
@@ -372,14 +354,7 @@ PreferredSizeWidget staffHubAppBar(
                   ],
                 ),
               ),
-              // Extra actions
-              if (actions != null)
-                ...actions.map(
-                  (a) => Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: _wrapAction(context, a, p),
-                  ),
-                ),
+              if (actions != null) ...actions,
             ],
           ),
         ),
@@ -388,659 +363,23 @@ PreferredSizeWidget staffHubAppBar(
   );
 }
 
-/// Wraps a raw IconButton action into the palette-aware icon button style.
-Widget _wrapAction(BuildContext context, Widget action, _Palette p) {
-  // If it's already wrapped, pass through; otherwise wrap naively.
-  if (action is IconButton) {
-    return _AdminTappable(
-      onTap: action.onPressed,
-      child: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: p.iconBg,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(
-          (action.icon as Icon).icon,
-          color: p.textSecondary,
-          size: 18,
-        ),
-      ),
-    );
-  }
-  return action;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// staffPaneSliverAppBar — palette-aware sliver app bar for inner panes
-// ═══════════════════════════════════════════════════════════════════════════════
-
+/// Inner pane sliver app bar — kept for any screen still using it.
 SliverAppBar staffPaneSliverAppBar(
   BuildContext context, {
   required String title,
   List<Widget>? actions,
   bool pinned = true,
 }) {
-  final p = _Palette.of(context);
-
   return SliverAppBar(
     pinned: pinned,
     elevation: 0,
     scrolledUnderElevation: 0,
-    backgroundColor: p.appBar,
-    foregroundColor: p.textPrimary,
-    surfaceTintColor: Colors.transparent,
-    title: Text(
-      title,
-      style: TextStyle(
-        fontWeight: FontWeight.w800,
-        fontSize: 17,
-        letterSpacing: -0.3,
-        color: p.textPrimary,
-      ),
+    backgroundColor: Colors.transparent,
+    foregroundColor: Colors.white,
+    title: Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+    flexibleSpace: Container(
+      decoration: FinesseScreenChrome.heroAppBarDecoration(context),
     ),
-    bottom: PreferredSize(
-      preferredSize: const Size.fromHeight(0.5),
-      child: Container(height: 0.5, color: p.divider),
-    ),
-    actions: actions
-        ?.map(
-          (a) => Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _wrapAction(context, a, p),
-          ),
-        )
-        .toList(),
+    actions: actions,
   );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminErrorBanner — palette-aware inline error widget
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Widget adminErrorBanner(BuildContext context, String message) {
-  final p = _Palette.of(context);
-  return Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(
-      color: const Color(0xFFEF4444).withValues(alpha: p.isDark ? 0.12 : 0.07),
-      borderRadius: BorderRadius.circular(14),
-      border: Border.all(
-        color: const Color(0xFFEF4444).withValues(alpha: 0.30),
-      ),
-    ),
-    child: Row(
-      children: [
-        const Icon(
-          Icons.error_outline_rounded,
-          size: 18,
-          color: Color(0xFFEF4444),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Text(
-            message,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: p.textPrimary,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminLoadingView — palette-aware centered loading indicator
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Widget adminLoadingView(BuildContext context, [String label = "Loading…"]) {
-  final p = _Palette.of(context);
-  return Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: p.iconBg,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const SizedBox(
-            width: 34,
-            height: 34,
-            child: CircularProgressIndicator(
-              strokeWidth: 3,
-              color: _accentStart,
-            ),
-          ),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: p.textSecondary,
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminEmptyHint — palette-aware empty state hint
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Widget adminEmptyHint(BuildContext context, String text, {IconData? icon}) {
-  final p = _Palette.of(context);
-  return Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: p.iconBg,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Icon(
-              icon ?? Icons.inbox_rounded,
-              size: 32,
-              color: p.textCaption,
-            ),
-          ),
-          const SizedBox(height: 12),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, height: 1.4, color: p.textSecondary),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminFilledBtn / adminOutlineBtn — palette-aware buttons
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Widget adminFilledBtn(
-  BuildContext context, {
-  required String label,
-  required IconData icon,
-  required VoidCallback onTap,
-  Color? color,
-  bool compact = false,
-}) {
-  final c = color ?? _accentStart;
-  return _AdminTappable(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    hoverColor: c.withValues(alpha: 0.15),
-    child: Container(
-      padding: EdgeInsets.symmetric(
-        vertical: compact ? 9 : 11,
-        horizontal: compact ? 14 : 16,
-      ),
-      decoration: BoxDecoration(
-        color: c,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: compact ? 16 : 18, color: Colors.white),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-Widget adminOutlineBtn(
-  BuildContext context, {
-  required String label,
-  required IconData icon,
-  required VoidCallback onTap,
-  Color? color,
-}) {
-  final p = _Palette.of(context);
-  final c =
-      color ?? (p.isDark ? const Color(0x99FFFFFF) : const Color(0x99000000));
-  return _AdminTappable(
-    onTap: onTap,
-    borderRadius: BorderRadius.circular(12),
-    hoverColor: c.withValues(alpha: 0.08),
-    child: Container(
-      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 16),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: c.withValues(alpha: 0.55)),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 18, color: c),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: c,
-              fontWeight: FontWeight.w700,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminAccentFab — gradient FAB matching home screen style
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Widget adminAccentFab(
-  BuildContext context, {
-  required VoidCallback onPressed,
-  required IconData icon,
-  required String label,
-  Color? color,
-}) {
-  final c = color ?? _accentStart;
-  return _AdminTappable(
-    onTap: onPressed,
-    borderRadius: BorderRadius.circular(16),
-    hoverColor: c.withValues(alpha: 0.15),
-    child: Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [c, c.withValues(alpha: 0.80)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: c.withValues(alpha: 0.40),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: Colors.white, size: 18),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w800,
-              fontSize: 13,
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminConfirmDeleteDialog — palette-aware delete confirmation
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Future<bool> adminConfirmDeleteDialog(
-  BuildContext context, {
-  required String title,
-  required String content,
-}) async {
-  final p = _Palette.of(context);
-  return await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          backgroundColor: p.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Color(0xFFEF4444),
-                    size: 28,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: p.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  content,
-                  style: TextStyle(fontSize: 13, color: p.textSecondary),
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: adminOutlineBtn(
-                        ctx,
-                        label: "Cancel",
-                        icon: Icons.close_rounded,
-                        onTap: () => Navigator.pop(ctx, false),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: adminFilledBtn(
-                        ctx,
-                        label: "Delete",
-                        icon: Icons.delete_rounded,
-                        onTap: () => Navigator.pop(ctx, true),
-                        color: const Color(0xFFEF4444),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ) ??
-      false;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// adminInputDialog — palette-aware multi-field input dialog
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class AdminDialogField {
-  final TextEditingController controller;
-  final String label, hint;
-  final TextInputType keyboardType;
-
-  const AdminDialogField({
-    required this.controller,
-    required this.label,
-    this.hint = "",
-    this.keyboardType = TextInputType.text,
-  });
-}
-
-Future<bool> adminInputDialog(
-  BuildContext context, {
-  required String title,
-  required IconData icon,
-  Color? iconColor,
-  required List<AdminDialogField> fields,
-  required String confirmLabel,
-}) async {
-  final p = _Palette.of(context);
-  final color = iconColor ?? _accentStart;
-
-  return await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          backgroundColor: p.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Icon(icon, color: color, size: 22),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: p.textPrimary,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                // Fields
-                ...fields.map(
-                  (f) => Padding(
-                    padding: const EdgeInsets.only(bottom: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          f.label,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: p.textCaption,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          decoration: BoxDecoration(
-                            color: p.isDark
-                                ? const Color(0xFF252535)
-                                : const Color(0xFFF5F5F7),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: p.divider),
-                          ),
-                          child: TextField(
-                            controller: f.controller,
-                            keyboardType: f.keyboardType,
-                            style: TextStyle(
-                              color: p.textPrimary,
-                              fontSize: 14,
-                            ),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              hintText: f.hint,
-                              hintStyle: TextStyle(
-                                color: p.textCaption,
-                                fontSize: 13,
-                              ),
-                              border: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                // Actions
-                Row(
-                  children: [
-                    Expanded(
-                      child: adminOutlineBtn(
-                        ctx,
-                        label: "Cancel",
-                        icon: Icons.close_rounded,
-                        onTap: () => Navigator.pop(ctx, false),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: adminFilledBtn(
-                        ctx,
-                        label: confirmLabel,
-                        icon: Icons.check_rounded,
-                        onTap: () => Navigator.pop(ctx, true),
-                        color: color,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-      ) ??
-      false;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// _AdminTappable — internal hover + press widget (mirrors HomeScreen _Tappable)
-// ═══════════════════════════════════════════════════════════════════════════════
-
-class _AdminTappable extends StatefulWidget {
-  final Widget child;
-  final VoidCallback? onTap;
-  final BorderRadius borderRadius;
-  final Color? hoverColor;
-
-  const _AdminTappable({
-    required this.child,
-    this.onTap,
-    this.borderRadius = const BorderRadius.all(Radius.circular(14)),
-    this.hoverColor,
-  });
-
-  @override
-  State<_AdminTappable> createState() => _AdminTappableState();
-}
-
-class _AdminTappableState extends State<_AdminTappable>
-    with SingleTickerProviderStateMixin {
-  bool _hovered = false;
-  late final AnimationController _pressCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _pressCtrl = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 90),
-      lowerBound: 0.97,
-      upperBound: 1.0,
-      value: 1.0,
-    );
-  }
-
-  @override
-  void dispose() {
-    _pressCtrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final hoverColor =
-        widget.hoverColor ?? _accentStart.withValues(alpha: 0.06);
-    return MouseRegion(
-      cursor: widget.onTap != null
-          ? SystemMouseCursors.click
-          : SystemMouseCursors.basic,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: ScaleTransition(
-        scale: _pressCtrl,
-        child: GestureDetector(
-          onTapDown: (_) => _pressCtrl.reverse(),
-          onTapUp: (_) {
-            _pressCtrl.forward();
-            widget.onTap?.call();
-          },
-          onTapCancel: () => _pressCtrl.forward(),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            decoration: BoxDecoration(
-              color: _hovered && widget.onTap != null
-                  ? hoverColor
-                  : Colors.transparent,
-              borderRadius: widget.borderRadius,
-            ),
-            child: widget.child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Private role helpers
-// ═══════════════════════════════════════════════════════════════════════════════
-
-Color _roleAccentColor(String role) {
-  switch (role.trim().toLowerCase()) {
-    case 'coach':
-      return const Color(0xFFF59E0B);
-    case 'nutritionist':
-      return const Color(0xFF10B981);
-    default:
-      return _accentStart;
-  }
-}
-
-IconData _roleIconData(String role) {
-  switch (role.trim().toLowerCase()) {
-    case 'coach':
-      return Icons.fitness_center_rounded;
-    case 'nutritionist':
-      return Icons.restaurant_menu_rounded;
-    default:
-      return Icons.admin_panel_settings_rounded;
-  }
 }

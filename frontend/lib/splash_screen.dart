@@ -207,7 +207,8 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _goNext() async {
     if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
-    final done = prefs.getBool(kOnboardingCompleteKey) ?? false;
+    // Forcing 'done' to false so the Onboarding screen always appears for testing.
+    final done = false; // prefs.getBool(kOnboardingCompleteKey) ?? false;
     if (!mounted) return;
     Navigator.pushReplacement(
       context,

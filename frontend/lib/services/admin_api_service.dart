@@ -111,6 +111,44 @@ class AdminApiService {
     _throwIfBad(res);
   }
 
+  static Future<Map<String, dynamic>> fetchSubscriptionSettings(
+    String token,
+  ) async {
+    final res = await http.get(
+      Uri.parse("${_adminBase()}/subscription/settings"),
+      headers: _authHeaders(token),
+    );
+    _throwIfBad(res);
+    return Map<String, dynamic>.from(_decode(res) as Map);
+  }
+
+  static Future<Map<String, dynamic>> patchSubscriptionSettings(
+    String token,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await http.patch(
+      Uri.parse("${_adminBase()}/subscription/settings"),
+      headers: _authHeaders(token),
+      body: jsonEncode(body),
+    );
+    _throwIfBad(res);
+    return Map<String, dynamic>.from(_decode(res) as Map);
+  }
+
+  static Future<Map<String, dynamic>> patchUserSubscription(
+    String token,
+    int userId,
+    Map<String, dynamic> body,
+  ) async {
+    final res = await http.patch(
+      Uri.parse("${_adminBase()}/users/$userId/subscription"),
+      headers: _authHeaders(token),
+      body: jsonEncode(body),
+    );
+    _throwIfBad(res);
+    return Map<String, dynamic>.from(_decode(res) as Map);
+  }
+
   static Future<Map<String, dynamic>> fetchMeals(
     String token, {
     int limit = 80,

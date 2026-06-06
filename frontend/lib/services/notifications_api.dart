@@ -45,17 +45,17 @@ class NotificationsApi {
   static String get _base => '${finesseApiBase()}/api/auth/notifications';
 
   static Map<String, String> _headers(String token) => {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
+    'Content-Type': 'application/json',
+    'Authorization': 'Bearer $token',
+  };
 
   static Future<({List<AppNotification> items, int unreadCount})> fetch(
     String token, {
     int limit = 50,
   }) async {
-    final uri = Uri.parse(_base).replace(
-      queryParameters: {'limit': limit.toString()},
-    );
+    final uri = Uri.parse(
+      _base,
+    ).replace(queryParameters: {'limit': limit.toString()});
     final res = await http.get(uri, headers: _headers(token));
     if (res.statusCode != 200) {
       throw Exception('Failed to load notifications (${res.statusCode})');

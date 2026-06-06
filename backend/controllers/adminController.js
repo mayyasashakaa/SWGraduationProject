@@ -8,6 +8,7 @@ const {
 } = require("../services/roleHelper");
 
 const dbQuery = util.promisify(db.query).bind(db);
+const subscriptionService = require("../services/subscriptionService");
 
 /** Safe identifiers only — used for COUNT(*) overview. */
 const COUNTABLE_TABLES = [
@@ -94,12 +95,24 @@ exports.getStats = async (req, res) => {
       /* ignore */
     }
 
+    let proStats = { trialActive: 0, paidActive: 0, expired: 0 };
+    try {
+      proStats = await subscriptionService.getProStats();
+    } catch (_) {
+      /* ignore if columns missing */
+    }
+
     return res.status(200).json({
       users,
       admins,
       mealIntakeRowsLast7Days: meal7,
       dailyStepsRowsLast7Days: steps7,
       tableCounts,
+      subscription: {
+        trialActive: proStats.trialActive,
+        paidActive: proStats.paidActive,
+        expired: proStats.expired,
+      },
     });
   } catch (err) {
     console.error("admin getStats:", err.message || err);
@@ -114,19 +127,27 @@ exports.listUsers = async (req, res) => {
   try {
     const rows = await dbQuery(
       `SELECT u.user_id, u.name, u.email, u.age, u.gender, u.goal,
+              u.subscription_tier, u.trial_started_at, u.trial_ends_at,
+              u.pro_expires_at, u.subscription_source,
               ${sqlRoleNameSubquery("u")} AS _role_nm
        FROM users u ORDER BY u.user_id DESC LIMIT ? OFFSET ?`,
       [limit, offset]
     );
-    const users = (rows || []).map((r) => ({
-      user_id: r.user_id,
-      name: r.name,
-      email: r.email,
-      age: r.age,
-      gender: r.gender,
-      goal: r.goal,
-      role: normalizeApiRoleFromRoleName(r._role_nm),
-    }));
+    const settings = await subscriptionService.getSettings();
+    const users = (rows || []).map((r) => {
+      const sub = subscriptionService.resolveSubscription(r, settings);
+      return {
+        user_id: r.user_id,
+        name: r.name,
+        email: r.email,
+        age: r.age,
+        gender: r.gender,
+        goal: r.goal,
+        role: normalizeApiRoleFromRoleName(r._role_nm),
+        isPro: sub.isPro,
+        subscriptionReason: sub.reason,
+      };
+    });
     return res.status(200).json({ users, limit, offset });
   } catch (err) {
     console.error("admin listUsers:", err.message || err);
@@ -146,6 +167,13 @@ exports.getUserById = async (req, res) => {
       return res.status(404).json({ message: "User not found" });
     }
     const user = sanitizeUserRow(rows[0]);
+    let subscription = null;
+    try {
+      const subData = await subscriptionService.buildSubscriptionResponse(id);
+      subscription = subData?.subscription ?? null;
+    } catch (_) {
+      /* ignore */
+    }
     const summary = {};
     const countFor = async (table, whereCol = "user_id") => {
       try {
@@ -176,7 +204,7 @@ exports.getUserById = async (req, res) => {
     } catch (_) {
       summary.ai_chat_history = null;
     }
-    return res.status(200).json({ user, summary });
+    return res.status(200).json({ user, summary, subscription });
   } catch (err) {
     console.error("admin getUserById:", err.message || err);
     return res.status(500).json({ message: "Database error" });
@@ -752,6 +780,91 @@ exports.assignUserChallenge = async (req, res) => {
   } catch (err) {
     console.error("admin assignUserChallenge:", err.message || err);
     return res.status(500).json({ message: err.sqlMessage || "Database error" });
+  }
+};
+
+exports.getSubscriptionSettings = async (req, res) => {
+  try {
+    const settings = await subscriptionService.getSettings();
+    const stats = await subscriptionService.getProStats();
+    return res.status(200).json({ settings, stats });
+  } catch (err) {
+    console.error("getSubscriptionSettings:", err.message || err);
+    return res.status(500).json({ message: "Database error" });
+  }
+};
+
+exports.patchSubscriptionSettings = async (req, res) => {
+  try {
+    const result = await subscriptionService.updateSettings(req.body || {});
+    const stats = await subscriptionService.getProStats();
+    return res.status(200).json({
+      message: "Subscription settings updated",
+      settings: result.settings,
+      updated: result.updated,
+      stats,
+    });
+  } catch (err) {
+    console.error("patchSubscriptionSettings:", err.message || err);
+    return res.status(500).json({ message: "Database error" });
+  }
+};
+
+exports.patchUserSubscription = async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  if (!id) return res.status(400).json({ message: "Invalid user id" });
+  const b = req.body || {};
+  try {
+    if (b.revoke === true) {
+      const data = await subscriptionService.revokePro(id);
+      return res.status(200).json({
+        message: "Pro access revoked",
+        subscription: data?.subscription,
+      });
+    }
+    if (b.extend_trial_days != null) {
+      const days = parseInt(b.extend_trial_days, 10);
+      const data = await subscriptionService.extendTrialDays(id, days);
+      return res.status(200).json({
+        message: `Trial extended by ${days} day(s)`,
+        subscription: data?.subscription,
+      });
+    }
+    if (b.grant_pro_days != null) {
+      const days = Math.max(1, parseInt(b.grant_pro_days, 10) || 30);
+      const until = new Date();
+      until.setDate(until.getDate() + days);
+      const data = await subscriptionService.grantProUntil(id, until, "admin");
+      return res.status(200).json({
+        message: `Pro granted for ${days} day(s)`,
+        subscription: data?.subscription,
+      });
+    }
+    if (b.grant_pro_until) {
+      const until = new Date(b.grant_pro_until);
+      if (Number.isNaN(until.getTime())) {
+        return res.status(400).json({ message: "Invalid grant_pro_until date" });
+      }
+      const data = await subscriptionService.grantProUntil(id, until, "admin");
+      return res.status(200).json({
+        message: "Pro granted until date",
+        subscription: data?.subscription,
+      });
+    }
+    if (b.start_trial === true) {
+      const data = await subscriptionService.startTrialForUser(id, { force: true });
+      return res.status(200).json({
+        message: "Trial started",
+        subscription: data,
+      });
+    }
+    return res.status(400).json({
+      message:
+        "Provide revoke, extend_trial_days, grant_pro_days, grant_pro_until, or start_trial",
+    });
+  } catch (err) {
+    console.error("patchUserSubscription:", err.message || err);
+    return res.status(500).json({ message: "Database error" });
   }
 };
 

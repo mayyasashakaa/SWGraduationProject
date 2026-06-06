@@ -13,6 +13,8 @@ import 'admin/admin_ui_shared.dart';
 import 'admin/staff_support_inbox_screen.dart';
 import 'support_chat_screen.dart';
 import 'ai_coach_screen.dart';
+import 'pro_subscription_screen.dart';
+import '../services/subscription_service.dart';
 import 'challenges_screen.dart';
 import 'community_screen.dart';
 import 'meal_plan_screen.dart';
@@ -26,12 +28,14 @@ import 'weight_progress_screen.dart';
 import 'workout_plan_screen.dart';
 import 'workout_session_screen.dart';
 import '../services/auth_prefs.dart';
-import '../services/meal_intake_service.dart';
-import '../services/support_notification_service.dart';
+import 'services/meal_intake_service.dart';
+import 'services/support_notification_service.dart';
+import 'services/reminder_notification_service.dart';
 import '../services/steps_health_service.dart';
+import '../services/watch_session_sync.dart';
 import '../services/workout_generator_api.dart';
-import '../services/SubscriptionService.dart'
-    show SubscriptionService, SubscriptionStatus;
+import '../services/subscription_service.dart'
+    show SubscriptionService, SubscriptionInfo;
 import 'notifications_screen.dart';
 import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
@@ -362,7 +366,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool? _healthStepsSynced;
   _NavItem _activeNav = _NavItem.overview;
   bool _sidebarExpanded = true;
-  SubscriptionStatus? _subscription;
+  SubscriptionInfo? _subscription;
 
   @override
   void initState() {
@@ -370,15 +374,47 @@ class _HomeScreenState extends State<HomeScreen> {
     _fetchDashboard();
     _fetchSubscription();
     unawaited(SupportNotificationService.start(widget.token));
+    unawaited(WatchSessionSync.push(token: widget.token));
+    ReminderNotificationService.tappedNotificationPayload.addListener(
+      _onNotificationPayloadChanged,
+    );
+    _onNotificationPayloadChanged();
+  }
+
+  void _onNotificationPayloadChanged() {
+    final payload = ReminderNotificationService.tappedNotificationPayload.value;
+    if (payload == 'support_chat') {
+      ReminderNotificationService.tappedNotificationPayload.value =
+          null; // clear it
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        // Find the goMessages() function equivalent
+        final vr =
+            dashboard?["user"]?["role"]?.toString().toLowerCase() ?? "user";
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => finesseStaffHubEligible(vr)
+                ? StaffSupportInboxScreen(token: widget.token, viewerRole: vr)
+                : SupportChatScreen(token: widget.token),
+          ),
+        );
+      });
+    }
   }
 
   Future<void> _fetchSubscription() async {
-    final s = await SubscriptionService.fetch(widget.token);
-    if (mounted) setState(() => _subscription = s);
+    final response = await SubscriptionService.fetchStatus(widget.token);
+
+    setState(() {
+      _subscription = response.subscription;
+    });
   }
 
   @override
   void dispose() {
+    ReminderNotificationService.tappedNotificationPayload.removeListener(
+      _onNotificationPayloadChanged,
+    );
     unawaited(SupportNotificationService.stop());
     super.dispose();
   }
@@ -855,80 +891,82 @@ class _HomeScreenState extends State<HomeScreen> {
     if (isWide) {
       return Scaffold(
         backgroundColor: p.scaffold,
-        body: Row(
-          children: [
-            _DesktopSidebar(
-              palette: p,
-              expanded: _sidebarExpanded,
-              onToggle: () =>
-                  setState(() => _sidebarExpanded = !_sidebarExpanded),
-              active: _activeNav,
-              userName: userName,
-              userGoalLabel: userGoalLabel,
-              avatarLetter: userName.isNotEmpty ? userName[0] : "?",
-              profileImageDataUrl: user?["profile_image"]?.toString(),
-              userRole: user?["role"]?.toString(),
-              showAdmin:
-                  user != null &&
-                  finesseStaffHubEligible(user["role"]?.toString()),
-              onNav: (item) {
-                setState(() => _activeNav = item);
-                switch (item) {
-                  case _NavItem.overview:
-                    _fetchDashboard();
-                    break;
-                  case _NavItem.meals:
-                    goMeals();
-                    break;
-                  case _NavItem.workout:
-                    goWorkout();
-                    break;
-                  case _NavItem.water:
-                    goWater();
-                    break;
-                  case _NavItem.progress:
-                    goProgress();
-                    break;
-                  case _NavItem.challenges:
-                    goChallenges();
-                    break;
-                  case _NavItem.community:
-                    goCommunity();
-                    break;
-                  case _NavItem.aiCoach:
-                    goAi();
-                    break;
-                  case _NavItem.settings:
-                    goSettings();
-                    break;
-                }
-              },
-              onProfile: goProfile,
-              onAdmin: goAdmin,
-              onSettings: goSettings,
-            ),
-            Expanded(
-              child: Column(
-                children: [
-                  _TopBar(
-                    palette: p,
-                    userName: userName,
-                    userGoalLabel: userGoalLabel,
-                    avatarLetter: userName.isNotEmpty ? userName[0] : "?",
-                    profileImageDataUrl: user?["profile_image"]?.toString(),
-                    calorieTarget: calorieTarget,
-                    remainingCalories: remainingCalories,
-                    onProfile: goProfile,
-                    onMessages: goMessages,
-                    onNotifications: goNotifications,
-                    onSettings: goSettings,
-                    onRefresh: _fetchDashboard,
-                  ),
-                  Expanded(child: body),
-                ],
+        body: ClipRect(
+          child: Row(
+            children: [
+              _DesktopSidebar(
+                palette: p,
+                expanded: _sidebarExpanded,
+                onToggle: () =>
+                    setState(() => _sidebarExpanded = !_sidebarExpanded),
+                active: _activeNav,
+                userName: userName,
+                userGoalLabel: userGoalLabel,
+                avatarLetter: userName.isNotEmpty ? userName[0] : "?",
+                profileImageDataUrl: user?["profile_image"]?.toString(),
+                userRole: user?["role"]?.toString(),
+                showAdmin:
+                    user != null &&
+                    finesseStaffHubEligible(user["role"]?.toString()),
+                onNav: (item) {
+                  setState(() => _activeNav = item);
+                  switch (item) {
+                    case _NavItem.overview:
+                      _fetchDashboard();
+                      break;
+                    case _NavItem.meals:
+                      goMeals();
+                      break;
+                    case _NavItem.workout:
+                      goWorkout();
+                      break;
+                    case _NavItem.water:
+                      goWater();
+                      break;
+                    case _NavItem.progress:
+                      goProgress();
+                      break;
+                    case _NavItem.challenges:
+                      goChallenges();
+                      break;
+                    case _NavItem.community:
+                      goCommunity();
+                      break;
+                    case _NavItem.aiCoach:
+                      goAi();
+                      break;
+                    case _NavItem.settings:
+                      goSettings();
+                      break;
+                  }
+                },
+                onProfile: goProfile,
+                onAdmin: goAdmin,
+                onSettings: goSettings,
               ),
-            ),
-          ],
+              Expanded(
+                child: Column(
+                  children: [
+                    _TopBar(
+                      palette: p,
+                      userName: userName,
+                      userGoalLabel: userGoalLabel,
+                      avatarLetter: userName.isNotEmpty ? userName[0] : "?",
+                      profileImageDataUrl: user?["profile_image"]?.toString(),
+                      calorieTarget: calorieTarget,
+                      remainingCalories: remainingCalories,
+                      onProfile: goProfile,
+                      onMessages: goMessages,
+                      onNotifications: goNotifications,
+                      onSettings: goSettings,
+                      onRefresh: _fetchDashboard,
+                    ),
+                    Expanded(child: body),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
@@ -1253,7 +1291,7 @@ class _DesktopSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    final w = expanded ? 220.0 : 72.0;
+    final w = expanded ? 220.0 : 88.0;
 
     Widget navTile(_NavItem item, IconData icon, String label) {
       final sel = active == item;
@@ -1267,6 +1305,7 @@ class _DesktopSidebar extends StatelessWidget {
               : _accentStart.withValues(alpha: 0.07),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 180),
+            clipBehavior: Clip.hardEdge,
             decoration: BoxDecoration(
               gradient: sel
                   ? const LinearGradient(colors: [_accentStart, _accentEnd])
@@ -1300,6 +1339,8 @@ class _DesktopSidebar extends StatelessWidget {
                     Expanded(
                       child: Text(
                         label,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w700,
@@ -1320,6 +1361,7 @@ class _DesktopSidebar extends StatelessWidget {
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeInOut,
       width: w,
+      clipBehavior: Clip.hardEdge,
       decoration: BoxDecoration(
         color: p.appBar,
         border: Border(right: BorderSide(color: p.divider, width: 0.5)),
@@ -1336,56 +1378,66 @@ class _DesktopSidebar extends StatelessWidget {
           children: [
             // Logo row
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 14, 8, 10),
-              child: Row(
-                children: [
-                  Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [_accentStart, _accentEnd],
-                      ),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.bolt_rounded,
-                      color: Colors.white,
-                      size: 22,
-                    ),
-                  ),
-                  if (expanded) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        "Finesse",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          color: p.textPrimary,
-                          letterSpacing: -0.4,
+              padding: const EdgeInsets.fromLTRB(10, 14, 8, 10),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final showText = expanded && constraints.maxWidth > 80;
+                  return Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [_accentStart, _accentEnd],
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.fitness_center_rounded,
+                          color: Colors.white,
+                          size: 20,
                         ),
                       ),
-                    ),
-                  ],
-                  _Tappable(
-                    onTap: onToggle,
-                    borderRadius: BorderRadius.circular(10),
-                    child: Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: p.iconBg,
+                      if (showText) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            "Finesse",
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w900,
+                              color: p.textPrimary,
+                              letterSpacing: -0.4,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.clip,
+                          ),
+                        ),
+                      ] else
+                        const Spacer(),
+                      _Tappable(
+                        onTap: onToggle,
                         borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: p.iconBg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Icon(
+                            expanded ? Icons.chevron_left : Icons.chevron_right,
+                            color: p.textCaption,
+                            size: 18,
+                          ),
+                        ),
                       ),
-                      child: Icon(
-                        expanded ? Icons.chevron_left : Icons.chevron_right,
-                        color: p.textCaption,
-                        size: 18,
-                      ),
-                    ),
-                  ),
-                ],
+                    ],
+                  );
+                },
               ),
             ),
             // Profile tile
@@ -1658,6 +1710,7 @@ class _MobileBottomNav extends StatelessWidget {
             item(_NavItem.workout, Icons.fitness_center_rounded, "Workout"),
             item(_NavItem.community, Icons.people_rounded, "Community"),
             item(_NavItem.aiCoach, Icons.auto_awesome_rounded, "AI Coach"),
+            item(_NavItem.settings, Icons.settings_outlined, "More"),
           ],
         ),
       ),
@@ -1763,6 +1816,7 @@ class _DashboardBody extends StatelessWidget {
   Widget build(BuildContext context) {
     if (isLoading) return _LoadingView();
     if (error != null) return _ErrorView(error: error!, onRetry: onRetry);
+    final isMobile = MediaQuery.of(context).size.width <= 600;
 
     return RefreshIndicator(
       color: _accentStart,
@@ -1787,12 +1841,64 @@ class _DashboardBody extends StatelessWidget {
                   stepsToday: stepsToday,
                   stepsGoal: stepsGoal,
                   stepsProgress: stepsProgress,
-                  showSteps: healthStepsSynced == true,
+                  showSteps: isMobile,
                   onTapWater: onGoWater,
                   onTapWorkout: onGoWorkout,
                 ),
                 const SizedBox(height: 16),
                 _MotivationStrip(text: goalProgressCaption),
+
+                Builder(
+                  builder: (context) {
+                    final sub = SubscriptionService.fromDashboard(dashboard);
+                    if (sub == null || sub.isPro || !sub.needsUpgrade) {
+                      return const SizedBox.shrink();
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Material(
+                        color: const Color(0xFF7C6EFA).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => ProSubscriptionScreen(
+                                token: token,
+                                initial: sub,
+                              ),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Row(
+                              children: [
+                                const Icon(
+                                  Icons.lock_rounded,
+                                  color: Color(0xFF7C6EFA),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    sub.reason == 'trial_expired'
+                                        ? 'انتهت تجربتك المجانية — اشترك في Pro للمتابعة'
+                                        : 'اشترك في Pro لفتح المميزات',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_right_rounded),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
 
                 if (dashboard?["progressInsight"] != null) ...[
                   const SizedBox(height: 12),
@@ -1900,7 +2006,7 @@ class _DashboardBody extends StatelessWidget {
                   onAdd: onGoWater,
                 ),
                 const SizedBox(height: 14),
-                if (healthStepsSynced == true) ...[
+                if (isMobile) ...[
                   _StepsCard(
                     stepsToday: stepsToday,
                     stepsGoal: stepsGoal,

@@ -256,7 +256,7 @@ class WearStepsScreen extends StatelessWidget {
                 Expanded(
                   child: _SmallBadge(
                     label: 'Cal',
-                    value: '320',
+                    value: '${d.stepsBadges?['cal'] ?? 0}',
                     color: FC.teal,
                   ),
                 ),
@@ -264,7 +264,7 @@ class WearStepsScreen extends StatelessWidget {
                 Expanded(
                   child: _SmallBadge(
                     label: 'Km',
-                    value: '5.2',
+                    value: '${d.stepsBadges?['km'] ?? '0.0'}',
                     color: FC.textSec,
                   ),
                 ),
@@ -272,7 +272,7 @@ class WearStepsScreen extends StatelessWidget {
                 Expanded(
                   child: _SmallBadge(
                     label: 'Min',
-                    value: '48',
+                    value: '${d.stepsBadges?['min'] ?? 0}',
                     color: FC.green,
                   ),
                 ),
@@ -439,19 +439,19 @@ class WearCaloriesScreen extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _SmallBadge(label: 'P', value: '85g', color: FC.blue),
+                  child: _SmallBadge(label: 'P', value: '${d.macros?['protein'] ?? 0}g', color: FC.blue),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
                   child: _SmallBadge(
                     label: 'C',
-                    value: '160g',
+                    value: '${d.macros?['carbs'] ?? 0}g',
                     color: FC.amber,
                   ),
                 ),
                 const SizedBox(width: 5),
                 Expanded(
-                  child: _SmallBadge(label: 'F', value: '48g', color: FC.pink),
+                  child: _SmallBadge(label: 'F', value: '${d.macros?['fats'] ?? 0}g', color: FC.pink),
                 ),
               ],
             ),
@@ -536,18 +536,24 @@ class WearCoachScreen extends StatelessWidget {
               color: FC.accent.withOpacity(0.10),
               borderRadius: BorderRadius.circular(7),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.star, size: 8, color: FC.amber),
-                SizedBox(width: 4),
-                Text(
-                  'Level 3 · 1,240 XP',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.bold,
-                    color: FC.accentEnd,
-                  ),
+                const Icon(Icons.star, size: 8, color: FC.amber),
+                const SizedBox(width: 4),
+                Builder(
+                  builder: (_) {
+                    final level = api.dashboard?.gamification?['level'] ?? 1;
+                    final xp = api.dashboard?.gamification?['xpTotal'] ?? 0;
+                    return Text(
+                      'Level $level · $xp XP',
+                      style: const TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        color: FC.accentEnd,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),

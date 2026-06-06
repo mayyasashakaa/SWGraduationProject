@@ -7,6 +7,7 @@ import 'theme/finesse_theme.dart';
 import 'Landing_page.dart';
 import 'firebase_options.dart';
 import 'services/watch_session_sync.dart';
+import 'splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -131,7 +132,7 @@ class FinesseApp extends StatelessWidget {
               ),
             ),
           ),
-          home: const LandingPage(),
+          home: const SplashScreen(),
         );
       },
     );

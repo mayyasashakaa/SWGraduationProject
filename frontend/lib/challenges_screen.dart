@@ -13,6 +13,12 @@ const _colorTeal = Color(0xFF06B6D4);
 const _colorGreen = Color(0xFF10B981);
 const _colorRed = Color(0xFFEF4444);
 
+int _challengeProgressPct(Map<String, dynamic> row) {
+  final pct = row['progress_percentage'];
+  if (pct is num) return pct.round().clamp(0, 100);
+  return (int.tryParse(pct?.toString() ?? '') ?? 0).clamp(0, 100);
+}
+
 // ─── Palette (identical to SettingsScreen) ───────────────────────────────────
 class _Palette {
   final Color scaffold;
@@ -206,25 +212,53 @@ class _ChallengesScreenState extends State<ChallengesScreen>
     }
   }
 
+  void _applyChallengeProgress(int id, Map<String, dynamic> out) {
+    final mine = (_data?['mine'] as List<dynamic>?) ?? [];
+    final nextPct = out['progress_percentage'] is num
+        ? (out['progress_percentage'] as num).round()
+        : int.tryParse(out['progress_percentage']?.toString() ?? '') ?? 0;
+    final status = out['status']?.toString() ?? 'active';
+    final updated = mine.map((raw) {
+      final m = Map<String, dynamic>.from(raw as Map);
+      final cid = m['challenge_id'];
+      final n = cid is num ? cid.toInt() : int.tryParse(cid?.toString() ?? '');
+      if (n == id) {
+        m['progress_percentage'] = nextPct.clamp(0, 100);
+        m['status'] = status;
+      }
+      return m;
+    }).toList();
+    setState(() {
+      _data = {...?_data, 'mine': updated};
+    });
+  }
+
   Future<void> _checkIn(int id) async {
     setState(() => _checkingIn.add(id));
     final out = await FitnessContentService.checkInChallenge(widget.token, id);
     if (!mounted) return;
     setState(() => _checkingIn.remove(id));
-    await _load();
-    if (!mounted) return;
     if (out != null) {
+      _applyChallengeProgress(id, out);
       final st = out['status']?.toString() ?? '';
+      final pct = out['progress_percentage'] is num
+          ? (out['progress_percentage'] as num).round()
+          : int.tryParse(out['progress_percentage']?.toString() ?? '') ?? 0;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
             st == 'completed'
-                ? 'Challenge completed — great job! 🎉'
-                : 'Progress updated (+15%)',
+                ? 'Challenge completed — great job!'
+                : 'Progress updated — now at $pct%',
           ),
         ),
       );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not log today. Try again.')),
+      );
     }
+    await _load();
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
@@ -503,28 +537,23 @@ class _MyChallengesTab extends StatelessWidget {
       );
     }
     return RefreshIndicator(
-      onRefresh: onRefresh,
       color: _accentStart,
+      onRefresh: onRefresh,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 40),
         itemCount: mine.length,
         itemBuilder: (_, i) {
           final c = Map<String, dynamic>.from(mine[i] as Map);
-          final rawId = c['challenge_id'];
-          final id = rawId is num
-              ? rawId.toInt()
-              : int.tryParse(rawId?.toString() ?? '');
+          final raw = c['challenge_id'];
+          final id = raw is num
+              ? raw.toInt()
+              : int.tryParse(raw?.toString() ?? '');
           if (id == null) return const SizedBox.shrink();
 
-          final pct = c['progress_percentage'];
-          final prog =
-              (pct is num
-                      ? pct.toInt()
-                      : int.tryParse(pct?.toString() ?? '') ?? 0)
-                  .clamp(0, 100);
-          final completed = isCompleted(c);
-          final active = isActive(c) && !completed;
+          final prog = _challengeProgressPct(c);
+          final active = isActive(c);
+          final done = isCompleted(c);
 
           return Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -534,10 +563,10 @@ class _MyChallengesTab extends StatelessWidget {
               description: c['description']?.toString() ?? '',
               progress: prog,
               active: active,
-              completed: completed,
+              completed: done,
               busyLeave: leaving.contains(id),
               busyCheckIn: checkingIn.contains(id),
-              onCheckIn: active ? () => onCheckIn(id) : null,
+              onCheckIn: active && !done ? () => onCheckIn(id) : null,
               onLeave: () => onLeave(id),
             ),
           );
@@ -809,10 +838,11 @@ class _MyChallengeCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(10),
                   child: TweenAnimationBuilder<double>(
+                    key: ValueKey('prog-$progress'),
                     tween: Tween(begin: 0, end: progress / 100.0),
                     duration: const Duration(milliseconds: 700),
                     curve: Curves.easeOut,
-                    builder: (_, v, __) => LinearProgressIndicator(
+                    builder: (_, v, _) => LinearProgressIndicator(
                       value: v,
                       minHeight: 8,
                       backgroundColor: p.divider,
@@ -825,11 +855,7 @@ class _MyChallengeCard extends StatelessWidget {
               Text(
                 '$progress%',
                 style: TextStyle(
-                  color: completed
-                      ? _colorGreen
-                      : active
-                      ? _accentStart
-                      : p.textSecondary,
+                  color: active ? _accentStart : p.textSecondary,
                   fontSize: 13,
                   fontWeight: FontWeight.w700,
                 ),
@@ -915,18 +941,16 @@ class _StatusBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = palette;
-    final Color color;
-    final String label;
-    if (completed) {
-      color = _colorGreen;
-      label = 'DONE';
-    } else if (active) {
-      color = _accentStart;
-      label = 'ACTIVE';
-    } else {
-      color = p.textCaption;
-      label = 'PAUSED';
-    }
+    final color = completed
+        ? _colorGreen
+        : active
+        ? _accentStart
+        : p.textCaption;
+    final label = completed
+        ? 'DONE'
+        : active
+        ? 'ACTIVE'
+        : 'PAUSED';
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

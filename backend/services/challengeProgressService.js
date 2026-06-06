@@ -68,12 +68,15 @@ async function bumpSingleChallenge(dbQuery, userId, challengeId, delta = 15) {
     [userId, challengeId]
   );
   if (!rows?.[0] || rows[0].status === "cancelled") return null;
-  if (rows[0].status === "completed") return rows[0];
-  const next = Math.min(100, (Number(rows[0].progress_percentage) || 0) + delta);
+  const current = Number(rows[0].progress_percentage) || 0;
+  if (rows[0].status === "completed" || current >= 100) {
+    return { progress_percentage: 100, status: "completed" };
+  }
+  const next = Math.min(100, current + delta);
   const status = next >= 100 ? "completed" : "active";
   await dbQuery(
     `UPDATE user_challenges SET progress_percentage = ?, status = ?
-     WHERE user_id = ? AND challenge_id = ?`,
+     WHERE user_id = ? AND challenge_id = ? AND status = 'active'`,
     [next, status, userId, challengeId]
   );
   return { progress_percentage: next, status };

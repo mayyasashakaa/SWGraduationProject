@@ -5,6 +5,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 import 'ai_coach_api.dart';
+import 'package:printing/printing.dart';
 
 class ProgressReportPdf {
   ProgressReportPdf._();
@@ -23,11 +24,13 @@ class ProgressReportPdf {
 
     final period = weekly['period'] as Map<String, dynamic>? ?? const {};
     final goals = weekly['goals'] as Map<String, dynamic>? ?? const {};
-    final daily = (weekly['daily'] as List?)?.whereType<Map>().toList() ?? const [];
+    final daily =
+        (weekly['daily'] as List?)?.whereType<Map>().toList() ?? const [];
 
     // Weight entries are already included in weekly, but we keep [weightRows]
     // in case the backend lacks weight table; we pick best-effort from both.
-    final weightEntries = (weekly['weightEntries'] as List?)
+    final weightEntries =
+        (weekly['weightEntries'] as List?)
             ?.whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList() ??
@@ -35,9 +38,21 @@ class ProgressReportPdf {
 
     final weightByDate = <String, num>{};
     for (final e in weightEntries) {
-      final d = e['date']?.toString();
+      final d = e['date']?.toString()?.substring(0, 10);
       final w = e['weight'];
-      if (d != null && w is num) weightByDate[d] = w;
+      final wNum = w is num ? w : num.tryParse(w?.toString() ?? '');
+      if (d != null && wNum != null) weightByDate[d] = wNum;
+    }
+    for (final r in weightRows) {
+      final d = r['record_date']?.toString();
+      if (d != null && d.length >= 10) {
+        final key = d.substring(0, 10);
+        if (!weightByDate.containsKey(key)) {
+          final w = r['weight'];
+          final wNum = w is num ? w : num.tryParse(w?.toString() ?? '');
+          if (wNum != null) weightByDate[key] = wNum;
+        }
+      }
     }
     for (final r in weightRows) {
       final d = r['record_date']?.toString();
@@ -49,7 +64,12 @@ class ProgressReportPdf {
       }
     }
 
-    final doc = pw.Document();
+    final base = await PdfGoogleFonts.notoSansRegular();
+    final bold = await PdfGoogleFonts.notoSansBold();
+
+    final theme = pw.ThemeData.withFont(base: base, bold: bold);
+
+    final doc = pw.Document(theme: theme);
     final start = period['start']?.toString() ?? '';
     final end = period['end']?.toString() ?? '';
 
@@ -74,19 +94,17 @@ class ProgressReportPdf {
     doc.addPage(
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
+        theme: theme,
         margin: const pw.EdgeInsets.all(28),
         build: (context) => [
           pw.Text(
             'Finesse – Progress Report',
-            style: pw.TextStyle(
-              fontSize: 20,
-              fontWeight: pw.FontWeight.bold,
-            ),
+            style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold),
           ),
           pw.SizedBox(height: 6),
           pw.Text(
             start.isNotEmpty && end.isNotEmpty
-                ? 'Period: $start → $end (last 7 days)'
+                ? 'Period: $start to $end (last 7 days)'
                 : 'Last 7 days',
             style: const pw.TextStyle(fontSize: 11, color: PdfColors.grey700),
           ),
@@ -95,7 +113,10 @@ class ProgressReportPdf {
             spacing: 10,
             runSpacing: 8,
             children: [
-              _pill('Calorie target', '${(goals['calorieTarget'] ?? '—')} kcal'),
+              _pill(
+                'Calorie target',
+                '${(goals['calorieTarget'] ?? '—')} kcal',
+              ),
               _pill('Steps goal', '${(goals['stepsGoal'] ?? '—')}'),
               _pill('Water goal', '${(goals['waterGoalMl'] ?? '—')} ml'),
             ],
@@ -157,4 +178,3 @@ class ProgressReportPdf {
     }
   }
 }
-

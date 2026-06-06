@@ -9,6 +9,26 @@ struct WatchDashboard: Codable {
     let caloriesGoal: Int
     let streakDays: Int
     let userName: String
+    
+    struct Macros: Codable {
+        let protein: Int
+        let carbs: Int
+        let fats: Int
+    }
+    let macros: Macros?
+    
+    struct Gamification: Codable {
+        let level: Int
+        let xpTotal: Int
+    }
+    let gamification: Gamification?
+    
+    struct StepsBadges: Codable {
+        let cal: Int
+        let km: String
+        let min: Int
+    }
+    let stepsBadges: StepsBadges?
 }
 
 struct CoachResponse: Codable {
@@ -47,8 +67,10 @@ class FinesseAPI: ObservableObject {
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
                 if code == 401 || self.token.isEmpty {
                     self.errorMessage = "Sign in on iPhone first"
+                    self.dashboard = self.demoDashboard()
+                } else {
+                    self.errorMessage = "Could not load data — open app on iPhone"
                 }
-                self.dashboard = self.demoDashboard()
             }
         }.resume()
     }
@@ -100,7 +122,10 @@ class FinesseAPI: ObservableObject {
             loggedCaloriesToday: 1420,
             caloriesGoal: 2000,
             streakDays: 5,
-            userName: "Preview"
+            userName: "Preview",
+            macros: WatchDashboard.Macros(protein: 85, carbs: 160, fats: 48),
+            gamification: WatchDashboard.Gamification(level: 3, xpTotal: 1240),
+            stepsBadges: WatchDashboard.StepsBadges(cal: 320, km: "5.2", min: 48)
         )
     }
 }

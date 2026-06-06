@@ -8,6 +8,9 @@ class WearDashboardData {
   final int caloriesGoal;
   final int streakDays;
   final String userName;
+  final Map<String, dynamic>? macros;
+  final Map<String, dynamic>? gamification;
+  final Map<String, dynamic>? stepsBadges;
 
   WearDashboardData({
     required this.stepsToday,
@@ -18,6 +21,9 @@ class WearDashboardData {
     required this.caloriesGoal,
     required this.streakDays,
     required this.userName,
+    this.macros,
+    this.gamification,
+    this.stepsBadges,
   });
 
   factory WearDashboardData.fromJson(Map<String, dynamic> json) {
@@ -30,6 +36,9 @@ class WearDashboardData {
       caloriesGoal: json['caloriesGoal'] ?? 2000,
       streakDays: json['streakDays'] ?? 0,
       userName: json['userName'] ?? 'User',
+      macros: json['macros'],
+      gamification: json['gamification'],
+      stepsBadges: json['stepsBadges'],
     );
   }
 
@@ -44,6 +53,9 @@ class WearDashboardData {
       caloriesGoal: 2000,
       streakDays: 5,
       userName: 'Preview',
+      macros: {'protein': 85, 'carbs': 160, 'fats': 48},
+      gamification: {'level': 3, 'xpTotal': 1240},
+      stepsBadges: {'cal': 320, 'km': '5.2', 'min': 48},
     );
   }
 }

@@ -1,14 +1,19 @@
 import 'dart:convert';
-import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../services/community_api.dart';
-import '../theme/finesse_brand.dart';
+import '../services/community_json.dart';
+import '../widgets/community_ads_column.dart';
 import '../widgets/community_post_card.dart';
-import '../widgets/profile_avatar.dart';
+import '../widgets/community_sidebar.dart';
+import '../widgets/create_post_sheet.dart';
+import '../widgets/create_post_sheet.dart';
+import 'challenges_screen.dart';
+import 'pro_subscription_screen.dart';
+import 'water_tracker_screen.dart';
+import 'user_profile_screen.dart';
 
 // ─── Accent (shared across the app) ──────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -105,6 +110,18 @@ class _CommunityScreenState extends State<CommunityScreen>
 
   // Like animation tracking
   final Set<int> _likingPosts = {};
+  final Set<int> _followingUsers = {};
+
+  String _feedSort = 'newest';
+  String _feedFilter = 'all';
+  Map<String, dynamic>? _widgets;
+
+  static const _sortOptions = <String, String>{
+    'newest': 'Newest',
+    'oldest': 'Oldest',
+    'most_liked': 'Most Liked',
+    'most_commented': 'Most Commented',
+  };
 
   @override
   void initState() {
@@ -115,8 +132,14 @@ class _CommunityScreenState extends State<CommunityScreen>
       duration: const Duration(milliseconds: 400),
     );
     _fadeAnim = CurvedAnimation(parent: _fadeCtrl, curve: Curves.easeOut);
+    _loadWidgets();
     _loadFeed();
     _loadLeaderboard();
+  }
+
+  Future<void> _loadWidgets() async {
+    final w = await CommunityApi.fetchWidgets(widget.token);
+    if (mounted && w != null) setState(() => _widgets = w);
   }
 
   @override
@@ -132,28 +155,133 @@ class _CommunityScreenState extends State<CommunityScreen>
       _feedLoading = true;
       _feedError = null;
     });
-    final data = await CommunityApi.fetchFeed(widget.token, page: page);
+    final result = await CommunityApi.fetchFeed(
+      widget.token,
+      page: page,
+      sort: _feedSort,
+      filter: _feedFilter,
+    );
     if (!mounted) return;
-    if (data == null) {
+    if (!result.ok || result.data == null) {
       setState(() {
         _feedLoading = false;
-        _feedError = 'Could not load community feed.';
+        _feedError = result.error ?? 'Could not load community feed.';
       });
       return;
     }
-    final rawPosts = (data['posts'] as List?) ?? [];
+    final data = result.data!;
+    final parsed = CommunityJson.parsePosts(data['posts'] as List?);
     setState(() {
-      _posts = rawPosts
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList();
-      _feedPage = (data['page'] as num?)?.toInt() ?? 1;
-      _feedTotalPages = (data['totalPages'] as num?)?.toInt() ?? 1;
+      _posts = parsed;
+      _feedPage = CommunityJson.asInt(data['page']);
+      if (_feedPage < 1) _feedPage = 1;
+      _feedTotalPages = CommunityJson.asInt(data['totalPages']);
+      if (_feedTotalPages < 1) _feedTotalPages = 1;
       _feedLoading = false;
+      _followingUsers.clear();
+      for (final p in _posts) {
+        if (CommunityJson.asBool(p['is_following'])) {
+          final uid = CommunityJson.asInt(p['user_id']);
+          if (uid > 0) _followingUsers.add(uid);
+        }
+      }
     });
-    _fadeCtrl.forward(from: 0);
+    _fadeCtrl.value = 1.0;
+  }
+
+  void _openUserProfile(int userId, String? userName) {
+    if (userId < 1) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => UserProfileScreen(
+          token: widget.token,
+          userId: userId,
+          initialName: userName,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _toggleFollow(int userId) async {
+    if (userId < 1) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Could not identify user')));
+      return;
+    }
+    final following = _followingUsers.contains(userId);
+    final result = await CommunityApi.toggleFollow(
+      widget.token,
+      userId,
+      currentlyFollowing: following,
+    );
+    if (!mounted) return;
+    if (result.data == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error ?? 'Could not follow')),
+      );
+      return;
+    }
+    final data = result.data!;
+    setState(() {
+      if (CommunityJson.asBool(data['following'])) {
+        _followingUsers.add(userId);
+      } else {
+        _followingUsers.remove(userId);
+      }
+      final count = CommunityJson.asInt(data['follower_count']);
+      for (int i = 0; i < _posts.length; i++) {
+        if (CommunityJson.asInt(_posts[i]['user_id']) == userId) {
+          _posts[i]['is_following'] = CommunityJson.asBool(data['following']);
+          if (count > 0) _posts[i]['follower_count'] = count;
+        }
+      }
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          CommunityJson.asBool(data['following'])
+              ? 'Following successfully'
+              : 'Unfollowed',
+        ),
+      ),
+    );
+  }
+
+  void _goPro() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => ProSubscriptionScreen(token: widget.token),
+      ),
+    );
+  }
+
+  void _goChallenges() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ChallengesScreen(token: widget.token)),
+    );
+  }
+
+  void _goWater() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => WaterTrackerScreen(
+          token: widget.token,
+          initialMl: 0,
+          goalMl: 2000,
+          mlPerCup: 250,
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleLike(int postId) async {
+    if (postId < 1) return;
     setState(() => _likingPosts.add(postId));
     final result = await CommunityApi.toggleLike(widget.token, postId);
     if (!mounted) return;
@@ -161,9 +289,9 @@ class _CommunityScreenState extends State<CommunityScreen>
     if (result != null) {
       setState(() {
         for (int i = 0; i < _posts.length; i++) {
-          if (_posts[i]['post_id'] == postId) {
+          if (CommunityJson.asInt(_posts[i]['post_id']) == postId) {
             _posts[i]['liked_by_me'] = result['liked'] == true;
-            _posts[i]['like_count'] = result['like_count'] ?? 0;
+            _posts[i]['like_count'] = CommunityJson.asInt(result['like_count']);
           }
         }
       });
@@ -207,15 +335,16 @@ class _CommunityScreenState extends State<CommunityScreen>
       _boardLoading = true;
       _boardError = null;
     });
-    final data = await CommunityApi.fetchLeaderboard(widget.token);
+    final result = await CommunityApi.fetchLeaderboard(widget.token);
     if (!mounted) return;
-    if (data == null) {
+    if (!result.ok || result.data == null) {
       setState(() {
         _boardLoading = false;
-        _boardError = 'Could not load leaderboard.';
+        _boardError = result.error ?? 'Could not load leaderboard.';
       });
       return;
     }
+    final data = result.data!;
     setState(() {
       _board = ((data['board'] as List?) ?? [])
           .map((e) => Map<String, dynamic>.from(e as Map))
@@ -233,11 +362,12 @@ class _CommunityScreenState extends State<CommunityScreen>
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => _CreatePostSheet(
+      builder: (ctx) => CreatePostSheet(
         token: widget.token,
         onPosted: () {
           Navigator.pop(ctx);
-          _loadFeed();
+          setState(() => _feedFilter = 'all');
+          _loadFeed(page: 1);
         },
       ),
     );
@@ -260,12 +390,332 @@ class _CommunityScreenState extends State<CommunityScreen>
   }
 
   // ── Build ─────────────────────────────────────────────────────────────────
+  Widget _buildFeedToolbar(_Palette p) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+      decoration: BoxDecoration(
+        color: p.appBar,
+        border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+              decoration: BoxDecoration(
+                color: p.iconBg,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _feedSort,
+                  isExpanded: true,
+                  icon: Icon(
+                    Icons.sort_rounded,
+                    color: p.textSecondary,
+                    size: 18,
+                  ),
+                  style: TextStyle(color: p.textPrimary, fontSize: 13),
+                  dropdownColor: p.card,
+                  items: _sortOptions.entries
+                      .map(
+                        (e) => DropdownMenuItem(
+                          value: e.key,
+                          child: Text(e.value),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (v) {
+                    if (v == null || v == _feedSort) return;
+                    setState(() => _feedSort = v);
+                    _loadFeed(page: 1);
+                  },
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            label: Text(
+              _feedFilter == 'following' ? 'Following' : 'All',
+              style: const TextStyle(fontSize: 12),
+            ),
+            selected: _feedFilter == 'following',
+            onSelected: (sel) {
+              setState(() => _feedFilter = sel ? 'following' : 'all');
+              _loadFeed(page: 1);
+            },
+            selectedColor: _accentStart.withValues(alpha: 0.15),
+            checkmarkColor: _accentStart,
+            labelStyle: TextStyle(
+              color: _feedFilter == 'following'
+                  ? _accentStart
+                  : p.textSecondary,
+              fontWeight: FontWeight.w600,
+            ),
+            side: BorderSide(color: p.divider),
+            backgroundColor: p.iconBg,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFeedCenter(_Palette p, {required double maxWidth}) {
+    if (_feedLoading) {
+      return const Center(
+        child: CircularProgressIndicator(color: _accentStart),
+      );
+    }
+    if (_feedError != null) {
+      return _ErrorView(
+        palette: p,
+        message: _feedError!,
+        onRetry: () => _loadFeed(page: 1),
+      );
+    }
+    if (_posts.isEmpty) {
+      return _EmptyFeedView(
+        palette: p,
+        message: _feedFilter == 'following'
+            ? 'No posts from people you follow yet.\nFollow community members from posts.'
+            : null,
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: () => _loadFeed(page: 1),
+      color: _accentStart,
+      child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(0, 12, 0, 100),
+        itemCount: _posts.length,
+        itemBuilder: (_, i) {
+          final post = _posts[i];
+          final postId = CommunityJson.asInt(post['post_id']);
+          final userId = CommunityJson.asInt(post['user_id']);
+          final isOwn = CommunityJson.asBool(post['is_own_post']);
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: maxWidth),
+                child: CommunityPostCard(
+                  post: post,
+                  isLiking: _likingPosts.contains(postId),
+                  onLike: () => _toggleLike(postId),
+                  onDelete: isOwn ? () => _deletePost(postId) : null,
+                  onComment: () => _showCommentsSheet(postId),
+                  onFollow: () => _toggleFollow(userId),
+                  onAvatarTap: () =>
+                      _openUserProfile(userId, post['user_name']?.toString()),
+                  showFollow: !isOwn && userId > 0,
+                  isFollowing:
+                      _followingUsers.contains(userId) ||
+                      CommunityJson.asBool(post['is_following']),
+                  cardColor: p.card,
+                  dividerColor: p.divider,
+                  textPrimary: p.textPrimary,
+                  textSecondary: p.textSecondary,
+                  textCaption: p.textCaption,
+                  hasShadow: !p.isDark,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildFeedTab(_Palette p, double screenW) {
+    final useDesktop = screenW >= 1000;
+    final useTablet = screenW >= 720 && screenW < 1000;
+
+    if (useDesktop) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 240,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(12, 12, 8, 100),
+              child: CommunitySidebar(
+                widgets: _widgets,
+                token: widget.token,
+                cardColor: p.card,
+                dividerColor: p.divider,
+                textPrimary: p.textPrimary,
+                textSecondary: p.textSecondary,
+                textCaption: p.textCaption,
+                iconBg: p.iconBg,
+              ),
+            ),
+          ),
+          Expanded(child: _buildFeedCenter(p, maxWidth: 560)),
+          SizedBox(
+            width: 260,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(8, 12, 12, 100),
+              child: CommunityAdsColumn(
+                cardColor: p.card,
+                dividerColor: p.divider,
+                textPrimary: p.textPrimary,
+                textSecondary: p.textSecondary,
+                onProTap: _goPro,
+                onChallengesTap: _goChallenges,
+                onWaterTap: _goWater,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (useTablet) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 200,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(8, 12, 4, 100),
+              child: CommunitySidebar(
+                widgets: _widgets,
+                token: widget.token,
+                cardColor: p.card,
+                dividerColor: p.divider,
+                textPrimary: p.textPrimary,
+                textSecondary: p.textSecondary,
+                textCaption: p.textCaption,
+                iconBg: p.iconBg,
+              ),
+            ),
+          ),
+          Expanded(child: _buildFeedCenter(p, maxWidth: 520)),
+        ],
+      );
+    }
+
+    return CustomScrollView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        // Sidebar widget (weather + currency + tip)
+        if (_widgets != null)
+          SliverToBoxAdapter(
+            child: _CollapsibleSidebar(
+              widgets: _widgets!,
+              token: widget.token,
+              palette: p,
+            ),
+          ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(
+              children: [
+                _QuickActionBtn(
+                  icon: Icons.workspace_premium_rounded,
+                  label: 'Pro',
+                  color: _accentStart,
+                  onTap: _goPro,
+                  palette: p,
+                ),
+                const SizedBox(width: 8),
+                _QuickActionBtn(
+                  icon: Icons.emoji_events_rounded,
+                  label: 'Challenges',
+                  color: _colorAmber,
+                  onTap: _goChallenges,
+                  palette: p,
+                ),
+                const SizedBox(width: 8),
+                _QuickActionBtn(
+                  icon: Icons.water_drop_rounded,
+                  label: 'Water',
+                  color: _colorTeal,
+                  onTap: _goWater,
+                  palette: p,
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        // Feed posts
+        if (_feedLoading)
+          const SliverFillRemaining(
+            child: Center(
+              child: CircularProgressIndicator(color: Color(0xFF7C6EFA)),
+            ),
+          )
+        else if (_feedError != null)
+          SliverFillRemaining(
+            child: _ErrorView(
+              palette: p,
+              message: _feedError!,
+              onRetry: () => _loadFeed(page: 1),
+            ),
+          )
+        else if (_posts.isEmpty)
+          SliverFillRemaining(
+            child: _EmptyFeedView(
+              palette: p,
+              message: _feedFilter == 'following'
+                  ? 'No posts from people you follow yet.\nFollow community members from posts.'
+                  : null,
+            ),
+          )
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate((_, i) {
+                final post = _posts[i];
+                final postId = CommunityJson.asInt(post['post_id']);
+                final userId = CommunityJson.asInt(post['user_id']);
+                final isOwn = CommunityJson.asBool(post['is_own_post']);
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: CommunityPostCard(
+                    post: post,
+                    isLiking: _likingPosts.contains(postId),
+                    onLike: () => _toggleLike(postId),
+                    onDelete: isOwn ? () => _deletePost(postId) : null,
+                    onComment: () => _showCommentsSheet(postId),
+                    onFollow: () => _toggleFollow(userId),
+                    onAvatarTap: () {
+                      final userId = CommunityJson.asInt(post['user_id']);
+                      final name = post['user_name']?.toString();
+                      _openUserProfile(userId, name);
+                    },
+                    showFollow: !isOwn && userId > 0,
+                    isFollowing:
+                        _followingUsers.contains(userId) ||
+                        CommunityJson.asBool(post['is_following']),
+                    cardColor: p.card,
+                    dividerColor: p.divider,
+                    textPrimary: p.textPrimary,
+                    textSecondary: p.textSecondary,
+                    textCaption: p.textCaption,
+                    hasShadow: !p.isDark,
+                  ),
+                );
+              }, childCount: _posts.length),
+            ),
+          ),
+
+        // Ads column في الأسفل بعد البوستات
+        const SliverToBoxAdapter(child: SizedBox(height: 100)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = _Palette.of(context);
     final screenW = MediaQuery.sizeOf(context).width;
-    final isWide = screenW > 640;
-    final hPad = isWide ? (screenW - 600) / 2 : 16.0;
+    final hPad = screenW > 720 ? 24.0 : 16.0;
 
     return Scaffold(
       backgroundColor: p.scaffold,
@@ -279,64 +729,21 @@ class _CommunityScreenState extends State<CommunityScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // ── AppBar ──────────────────────────────────────────────────
             _CommunityAppBar(palette: p, tabController: _tabCtrl),
-
-            // ── Content ─────────────────────────────────────────────────
+            ListenableBuilder(
+              listenable: _tabCtrl,
+              builder: (_, __) {
+                if (_tabCtrl.index != 0) return const SizedBox.shrink();
+                return _buildFeedToolbar(p);
+              },
+            ),
             Expanded(
               child: TabBarView(
                 controller: _tabCtrl,
                 children: [
-                  // ── Feed Tab ───────────────────────────────────────────
-                  _feedLoading
-                      ? Center(
-                          child: CircularProgressIndicator(color: _accentStart),
-                        )
-                      : _feedError != null
-                      ? _ErrorView(
-                          palette: p,
-                          message: _feedError!,
-                          onRetry: _loadFeed,
-                        )
-                      : _posts.isEmpty
-                      ? _EmptyFeedView(palette: p)
-                      : RefreshIndicator(
-                          onRefresh: () => _loadFeed(page: 1),
-                          color: _accentStart,
-                          child: FadeTransition(
-                            opacity: _fadeAnim,
-                            child: ListView.builder(
-                              physics: const AlwaysScrollableScrollPhysics(),
-                              padding: EdgeInsets.fromLTRB(hPad, 16, hPad, 100),
-                              itemCount: _posts.length,
-                              itemBuilder: (_, i) => Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: CommunityPostCard(
-                                  post: _posts[i],
-                                  isLiking: _likingPosts.contains(
-                                    _posts[i]['post_id'],
-                                  ),
-                                  onLike: () =>
-                                      _toggleLike(_posts[i]['post_id']),
-                                  onDelete: () =>
-                                      _deletePost(_posts[i]['post_id']),
-                                  onComment: () =>
-                                      _showCommentsSheet(_posts[i]['post_id']),
-                                  cardColor: p.card,
-                                  dividerColor: p.divider,
-                                  textPrimary: p.textPrimary,
-                                  textSecondary: p.textSecondary,
-                                  textCaption: p.textCaption,
-                                  hasShadow: !p.isDark,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-
-                  // ── Leaderboard Tab ────────────────────────────────────
+                  _buildFeedTab(p, screenW),
                   _boardLoading
-                      ? Center(
+                      ? const Center(
                           child: CircularProgressIndicator(color: _accentStart),
                         )
                       : _boardError != null
@@ -538,7 +945,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Handle
               Center(
                 child: Container(
                   width: 36,
@@ -550,8 +956,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Title
               Text(
                 'Share with the community',
                 style: TextStyle(
@@ -562,8 +966,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                 ),
               ),
               const SizedBox(height: 16),
-
-              // Post type selector
               SizedBox(
                 height: 36,
                 child: ListView(
@@ -604,8 +1006,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                 ),
               ),
               const SizedBox(height: 14),
-
-              // Text input
               TextField(
                 controller: _textCtrl,
                 maxLines: 4,
@@ -623,8 +1023,6 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                 ),
               ),
               const SizedBox(height: 12),
-
-              // Image preview / picker
               if (_imageBase64 != null)
                 Stack(
                   children: [
@@ -659,10 +1057,7 @@ class _CreatePostSheetState extends State<_CreatePostSheet> {
                     ),
                   ],
                 ),
-
               const SizedBox(height: 12),
-
-              // Bottom row
               Row(
                 children: [
                   GestureDetector(
@@ -829,7 +1224,6 @@ class _LeaderboardView extends StatelessWidget {
       );
     }
 
-    // Top 3 for podium
     final top3 = board.length >= 3 ? board.sublist(0, 3) : board;
     final rest = board.length > 3 ? board.sublist(3) : <Map<String, dynamic>>[];
 
@@ -837,11 +1231,8 @@ class _LeaderboardView extends StatelessWidget {
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(hPad, 20, hPad, 40),
       children: [
-        // ── Podium ──────────────────────────────────────────────────
         if (top3.length >= 3) _Podium(palette: p, top3: top3),
         if (top3.length >= 3) const SizedBox(height: 24),
-
-        // ── If less than 3, show all as list ────────────────────────
         if (top3.length < 3)
           ...top3.map(
             (u) => Padding(
@@ -849,8 +1240,6 @@ class _LeaderboardView extends StatelessWidget {
               child: _LeaderboardTile(palette: p, user: u),
             ),
           ),
-
-        // ── My rank card ────────────────────────────────────────────
         if (myRank != null && myRank!['is_me'] == true)
           Padding(
             padding: const EdgeInsets.only(bottom: 14),
@@ -947,8 +1336,6 @@ class _LeaderboardView extends StatelessWidget {
               ),
             ),
           ),
-
-        // ── Divider ─────────────────────────────────────────────────
         if (rest.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -970,8 +1357,6 @@ class _LeaderboardView extends StatelessWidget {
               ],
             ),
           ),
-
-        // ── Rest of the board ───────────────────────────────────────
         ...rest.map(
           (u) => Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -995,7 +1380,7 @@ class _Podium extends StatelessWidget {
     final p = palette;
     final List<Color> podiumColors = [_colorGold, _colorSilver, _colorBronze];
     final List<double> heights = [100.0, 80.0, 65.0];
-    final List<int> order = [1, 0, 2]; // Display: 2nd, 1st, 3rd
+    final List<int> order = [1, 0, 2];
 
     return SizedBox(
       height: 260,
@@ -1016,7 +1401,6 @@ class _Podium extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  // Crown for #1
                   if (rank == 1)
                     const Icon(
                       Icons.workspace_premium_rounded,
@@ -1024,8 +1408,6 @@ class _Podium extends StatelessWidget {
                       size: 28,
                     ),
                   if (rank == 1) const SizedBox(height: 4),
-
-                  // Avatar
                   Container(
                     width: rank == 1 ? 56 : 46,
                     height: rank == 1 ? 56 : 46,
@@ -1051,8 +1433,6 @@ class _Podium extends StatelessWidget {
                         : null,
                   ),
                   const SizedBox(height: 6),
-
-                  // Name
                   Text(
                     user['name']?.toString() ?? '',
                     maxLines: 1,
@@ -1063,15 +1443,11 @@ class _Podium extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-
-                  // XP
                   Text(
                     '${user['xp_total']} XP',
                     style: TextStyle(color: p.textSecondary, fontSize: 11),
                   ),
                   const SizedBox(height: 6),
-
-                  // Podium bar
                   Container(
                     height: height,
                     decoration: BoxDecoration(
@@ -1128,9 +1504,7 @@ class _LeaderboardTile extends StatelessWidget {
     final int xp = (user['xp_total'] as num?)?.toInt() ?? 0;
     final int streak = (user['streak_days'] as num?)?.toInt() ?? 0;
     final int level = (user['level'] as num?)?.toInt() ?? 1;
-    final String levelTitle = user['level_title']?.toString() ?? 'Beginner';
 
-    // XP progress bar
     final int xpInto = (user['xp_into_level'] as num?)?.toInt() ?? 0;
     final int? xpForNext = (user['xp_for_next_level'] as num?)?.toInt();
     final double xpProgress = xpForNext != null && xpForNext > 0
@@ -1149,7 +1523,6 @@ class _LeaderboardTile extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // Rank number
           SizedBox(
             width: 30,
             child: Text(
@@ -1161,8 +1534,6 @@ class _LeaderboardTile extends StatelessWidget {
               ),
             ),
           ),
-
-          // Avatar
           Container(
             width: 38,
             height: 38,
@@ -1181,8 +1552,6 @@ class _LeaderboardTile extends StatelessWidget {
                 : null,
           ),
           const SizedBox(width: 10),
-
-          // Info
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1225,7 +1594,6 @@ class _LeaderboardTile extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 4),
-                // XP bar
                 Row(
                   children: [
                     Expanded(
@@ -1254,8 +1622,6 @@ class _LeaderboardTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-
-          // XP + streak
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -1298,7 +1664,8 @@ class _LeaderboardTile extends StatelessWidget {
 // ─── Empty Feed ───────────────────────────────────────────────────────────────
 class _EmptyFeedView extends StatelessWidget {
   final _Palette palette;
-  const _EmptyFeedView({required this.palette});
+  final String? message;
+  const _EmptyFeedView({required this.palette, this.message});
 
   @override
   Widget build(BuildContext context) {
@@ -1327,8 +1694,9 @@ class _EmptyFeedView extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            'Be the first to share your journey!',
+            message ?? 'Be the first to share your journey!',
             style: TextStyle(color: p.textSecondary, fontSize: 13),
+            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -1375,6 +1743,206 @@ class _ErrorView extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _CollapsibleSidebar extends StatefulWidget {
+  final Map<String, dynamic> widgets;
+  final String token;
+  final _Palette palette;
+
+  const _CollapsibleSidebar({
+    required this.widgets,
+    required this.token,
+    required this.palette,
+  });
+
+  @override
+  State<_CollapsibleSidebar> createState() => _CollapsibleSidebarState();
+}
+
+class _CollapsibleSidebarState extends State<_CollapsibleSidebar>
+    with SingleTickerProviderStateMixin {
+  bool _expanded = false;
+  late final AnimationController _ctrl;
+  late final Animation<double> _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 280),
+    );
+    _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    _expanded ? _ctrl.forward() : _ctrl.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.palette;
+    final weather = widget.widgets['weather'] as Map<String, dynamic>?;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.card,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: p.divider, width: 0.5),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // ── Header row (always visible) ──────────────────────────────
+            InkWell(
+              onTap: _toggle,
+              borderRadius: BorderRadius.circular(16),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  children: [
+                    // Weather pill
+                    if (weather != null) ...[
+                      Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          color: _accentStart.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Icon(
+                          Icons.wb_sunny_rounded,
+                          color: _colorAmber,
+                          size: 16,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          '${weather['city']} · ${weather['temp_c']}°C · ${weather['description']}',
+                          style: TextStyle(
+                            color: p.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ] else
+                      Expanded(
+                        child: Text(
+                          'Community Info',
+                          style: TextStyle(
+                            color: p.textPrimary,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    AnimatedRotation(
+                      turns: _expanded ? 0.5 : 0,
+                      duration: const Duration(milliseconds: 280),
+                      child: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: p.textSecondary,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // ── Expandable content ───────────────────────────────────────
+            SizeTransition(
+              sizeFactor: _anim,
+              child: Column(
+                children: [
+                  Divider(height: 1, color: p.divider),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+                    child: CommunitySidebar(
+                      widgets: widget.widgets,
+                      token: widget.token,
+                      cardColor: Colors.transparent,
+                      dividerColor: p.divider,
+                      textPrimary: p.textPrimary,
+                      textSecondary: p.textSecondary,
+                      textCaption: p.textCaption,
+                      iconBg: p.iconBg,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionBtn extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+  final _Palette palette;
+
+  const _QuickActionBtn({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+    required this.palette,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final p = palette;
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.10),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.25)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 4),
+              Text(
+                label,
+                style: TextStyle(
+                  color: color,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
