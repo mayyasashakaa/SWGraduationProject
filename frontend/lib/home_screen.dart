@@ -43,7 +43,7 @@ import '../widgets/meal_log_tile.dart';
 
 final String baseUrl = kIsWeb
     ? "http://localhost:5000"
-    : "http://10.0.2.2:5000";
+    : "http://192.168.88.10:5000";
 
 // ─── Accent (shared) ──────────────────────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -2167,6 +2167,14 @@ class _StatCardsRow extends StatelessWidget {
       builder: (ctx, box) {
         final n = cards.length;
         const gap = 10.0;
+        if (n > 3) {
+          final cardW = (box.maxWidth - gap) / 2;
+          return Wrap(
+            spacing: gap,
+            runSpacing: gap,
+            children: cards.map((c) => SizedBox(width: cardW, child: c)).toList(),
+          );
+        }
         final cardW = (box.maxWidth - gap * (n - 1)) / n;
         return Row(
           children: [

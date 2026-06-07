@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ── توحيد الهوية البصرية ──
 class FC {
   static const bgAlt = Color(0xFFF3F6FB);
   static const border = Color(0xFFE5E7EB);
@@ -40,7 +39,7 @@ class _AddExerciseScreenState extends State<AddExerciseScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.post(
-        Uri.parse('http://localhost:5000/api/admin/addExercise'),
+        Uri.parse('http://192.168.88.10:5000/api/admin/addExercise'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${token?.trim()}',
@@ -148,7 +147,6 @@ class _AddExerciseScreenState extends State<AddExerciseScreen> {
 
                   const SizedBox(height: 48),
 
-                  // ── زر الحفظ بتصميم "Finesse" ──
                   Center(
                     child: GestureDetector(
                       onTap: isSaving ? null : saveExercise,

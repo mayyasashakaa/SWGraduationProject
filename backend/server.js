@@ -54,11 +54,13 @@ db.ensureMealIntakeTable(() => {
         db.ensureSupportTables(() => {
           db.ensureAppSettingsTable(() => {
             db.ensureSubscriptionColumns(() => {
-              db.ensureCommunityTables(() => {
-          app.listen(PORT, "0.0.0.0", () => {
-            console.log(`Server running on port ${PORT}`);
-            printAiCoachLine();
-          });
+              db.ensureAiChatHistoryTable(() => {
+                db.ensureCommunityTables(() => {
+            app.listen(PORT, "0.0.0.0", () => {
+              console.log(`Server running on port ${PORT}`);
+              printAiCoachLine();
+            });
+                });
               });
             });
           });

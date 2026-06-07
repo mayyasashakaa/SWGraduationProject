@@ -268,10 +268,24 @@ async function activatePaidSubscription(userId, months = 1) {
   await dbQuery(
     `UPDATE users SET
        subscription_tier = 'pro',
+       trial_ends_at = NULL,
        pro_expires_at = ?,
        subscription_source = 'paid'
      WHERE user_id = ?`,
     [toMysqlDatetime(ends), userId]
+  );
+  return buildSubscriptionResponse(userId);
+}
+
+async function expireSubscriptionForUser(userId) {
+  await dbQuery(
+    `UPDATE users SET
+       subscription_tier = 'free',
+       trial_ends_at = NULL,
+       pro_expires_at = NULL,
+       subscription_source = NULL
+     WHERE user_id = ?`,
+    [userId]
   );
   return buildSubscriptionResponse(userId);
 }
@@ -349,6 +363,7 @@ module.exports = {
   extendTrialDays,
   revokePro,
   activatePaidSubscription,
+  expireSubscriptionForUser,
   userHasProAccess,
   getProStats,
   fetchUserRow,

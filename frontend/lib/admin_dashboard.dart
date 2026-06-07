@@ -55,19 +55,19 @@ class _AdminDashboardState extends State<AdminDashboard> {
 
       final responses = await Future.wait([
         http.get(
-          Uri.parse('http://localhost:5000/api/admin/getUsersCount'),
+          Uri.parse('http://192.168.88.10:5000/api/admin/getUsersCount'),
           headers: headers,
         ),
         http.get(
-          Uri.parse('http://localhost:5000/api/meals/count'),
+          Uri.parse('http://192.168.88.10:5000/api/meals/count'),
           headers: headers,
         ),
         http.get(
-          Uri.parse('http://localhost:5000/api/admin/getExercisesCount'),
+          Uri.parse('http://192.168.88.10:5000/api/admin/getExercisesCount'),
           headers: headers,
         ),
         http.get(
-          Uri.parse('http://localhost:5000/api/admin/getChallengesCount'),
+          Uri.parse('http://192.168.88.10:5000/api/admin/getChallengesCount'),
           headers: headers,
         ),
       ]);

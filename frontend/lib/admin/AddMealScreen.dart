@@ -43,7 +43,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.post(
-        Uri.parse('http://localhost:5000/api/admin/addMeal'),
+        Uri.parse('http://192.168.88.10:5000/api/admin/addMeal'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${token?.trim()}',
@@ -176,7 +176,6 @@ class _AddMealScreenState extends State<AddMealScreen> {
 
                   const SizedBox(height: 48),
 
-                  // ── زر الحفظ بتصميم Landing Page ──
                   Center(
                     child: GestureDetector(
                       onTap: isSaving ? null : saveMeal,
@@ -288,9 +287,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
           items: ['breakfast', 'lunch', 'dinner', 'snack'].map((String val) {
             return DropdownMenuItem<String>(
               value: val,
-              child: Text(
-                val[0].toUpperCase() + val.substring(1),
-              ), // تحسين شكل الكلمة
+              child: Text(val[0].toUpperCase() + val.substring(1)),
             );
           }).toList(),
           onChanged: (val) => setState(() => selectedType = val!),

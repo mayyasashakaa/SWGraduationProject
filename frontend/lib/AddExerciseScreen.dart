@@ -40,7 +40,7 @@ class _AddExerciseScreenState extends State<AddExerciseScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.post(
-        Uri.parse('http://localhost:5000/api/admin/addExercise'),
+        Uri.parse('http://192.168.88.10:5000/api/admin/addExercise'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${token?.trim()}',

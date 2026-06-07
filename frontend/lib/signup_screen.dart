@@ -238,145 +238,153 @@ class _SignupScreenState extends State<SignupScreen>
     final screenW = MediaQuery.sizeOf(context).width;
     final isWide = screenW > 640;
     final hPad = isWide ? (screenW - 480) / 2 : 20.0;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       backgroundColor: p.scaffold,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Positioned.fill(child: _BackgroundDecor(palette: p)),
-            FadeTransition(
-              opacity: _cardOpacity,
-              child: SlideTransition(
-                position: _cardSlide,
-                child: CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(hPad, 28, hPad, 48),
-                      sliver: SliverList(
-                        delegate: SliverChildListDelegate([
-                          // ── Hero Card ──────────────────────────────────────
-                          _HeroCard(palette: p),
-                          const SizedBox(height: 22),
+      body: Stack(
+        children: [
+          Positioned.fill(child: _BackgroundDecor(palette: p)),
+          FadeTransition(
+            opacity: _cardOpacity,
+            child: SlideTransition(
+              position: _cardSlide,
+              child: CustomScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      hPad,
+                      28,
+                      hPad,
+                      48 + bottomPadding + bottomInset,
+                    ),
+                    sliver: SliverList(
+                      delegate: SliverChildListDelegate([
+                        // ── Hero Card ──────────────────────────────────────
+                        _HeroCard(palette: p),
+                        const SizedBox(height: 22),
 
-                          // ── SECTION: Info ──────────────────────────────────
-                          _SectionLabel(label: 'YOUR INFO', palette: p),
-                          const SizedBox(height: 10),
+                        // ── SECTION: Info ──────────────────────────────────
+                        _SectionLabel(label: 'YOUR INFO', palette: p),
+                        const SizedBox(height: 10),
 
-                          // Name field
-                          _FancyInputField(
-                            controller: _nameCtrl,
-                            focusNode: _nameFocus,
-                            isFocused: _nameFocused,
-                            icon: Icons.person_outline_rounded,
-                            iconColor: _emerald,
-                            label: 'FULL NAME',
-                            hint: 'Your full name',
-                            textInputAction: TextInputAction.next,
-                            palette: p,
-                            error: _nameError,
-                          ),
-                          const SizedBox(height: 10),
+                        // Name field
+                        _FancyInputField(
+                          controller: _nameCtrl,
+                          focusNode: _nameFocus,
+                          isFocused: _nameFocused,
+                          icon: Icons.person_outline_rounded,
+                          iconColor: _emerald,
+                          label: 'FULL NAME',
+                          hint: 'Your full name',
+                          textInputAction: TextInputAction.next,
+                          palette: p,
+                          error: _nameError,
+                        ),
+                        const SizedBox(height: 10),
 
-                          // Email field
-                          _FancyInputField(
-                            controller: _emailCtrl,
-                            focusNode: _emailFocus,
-                            isFocused: _emailFocused,
-                            icon: Icons.alternate_email_rounded,
-                            iconColor: _emerald,
-                            label: 'EMAIL ADDRESS',
-                            hint: 'you@example.com',
-                            keyboardType: TextInputType.emailAddress,
-                            autofillHints: const [AutofillHints.email],
-                            textInputAction: TextInputAction.next,
-                            palette: p,
-                            error: _emailError,
-                          ),
-                          const SizedBox(height: 10),
+                        // Email field
+                        _FancyInputField(
+                          controller: _emailCtrl,
+                          focusNode: _emailFocus,
+                          isFocused: _emailFocused,
+                          icon: Icons.alternate_email_rounded,
+                          iconColor: _emerald,
+                          label: 'EMAIL ADDRESS',
+                          hint: 'you@example.com',
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          textInputAction: TextInputAction.next,
+                          palette: p,
+                          error: _emailError,
+                        ),
+                        const SizedBox(height: 10),
 
-                          // Password field
-                          _FancyInputField(
-                            controller: _passwordCtrl,
-                            focusNode: _passwordFocus,
-                            isFocused: _passwordFocused,
-                            icon: Icons.shield_outlined,
-                            iconColor: _emerald,
-                            label: 'PASSWORD',
-                            hint: '••••••••',
-                            obscureText: _obscure,
-                            autofillHints: const [AutofillHints.password],
-                            textInputAction: TextInputAction.done,
-                            onEditingComplete: _validate,
-                            palette: p,
-                            error: _passwordError,
-                            suffixIcon: GestureDetector(
-                              onTap: () => setState(() => _obscure = !_obscure),
-                              child: Padding(
-                                padding: const EdgeInsets.only(right: 2),
-                                child: Icon(
-                                  _obscure
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  size: 20,
-                                  color: p.textSecondary,
-                                ),
+                        // Password field
+                        _FancyInputField(
+                          controller: _passwordCtrl,
+                          focusNode: _passwordFocus,
+                          isFocused: _passwordFocused,
+                          icon: Icons.shield_outlined,
+                          iconColor: _emerald,
+                          label: 'PASSWORD',
+                          hint: '••••••••',
+                          obscureText: _obscure,
+                          autofillHints: const [AutofillHints.password],
+                          textInputAction: TextInputAction.done,
+                          onEditingComplete: _validate,
+                          palette: p,
+                          error: _passwordError,
+                          suffixIcon: GestureDetector(
+                            onTap: () => setState(() => _obscure = !_obscure),
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 2),
+                              child: Icon(
+                                _obscure
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                                size: 20,
+                                color: p.textSecondary,
                               ),
                             ),
                           ),
-                          const SizedBox(height: 28),
+                        ),
+                        const SizedBox(height: 28),
 
-                          // ── Create Account Button ──────────────────────────
-                          _CreateButton(
-                            loading: _loading,
-                            onTap: _loading ? null : _validate,
-                          ),
-                          const SizedBox(height: 24),
+                        // ── Create Account Button ──────────────────────────
+                        _CreateButton(
+                          loading: _loading,
+                          onTap: _loading ? null : _validate,
+                        ),
+                        const SizedBox(height: 24),
 
-                          // ── Sign in link ───────────────────────────────────
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Text(
-                                "Already have an account? ",
+                        // ── Sign in link ───────────────────────────────────
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              "Already have an account? ",
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: p.textSecondary,
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: () => Navigator.pop(context),
+                              child: const Text(
+                                'Sign in',
                                 style: TextStyle(
                                   fontSize: 12,
-                                  color: p.textSecondary,
+                                  fontWeight: FontWeight.w700,
+                                  color: _violet,
                                 ),
-                              ),
-                              GestureDetector(
-                                onTap: () => Navigator.pop(context),
-                                child: const Text(
-                                  'Sign in',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: _violet,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-
-                          Center(
-                            child: Text(
-                              'Finesse · v1.0',
-                              style: TextStyle(
-                                color: p.textCaption,
-                                fontSize: 11,
                               ),
                             ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+
+                        Center(
+                          child: Text(
+                            'Finesse · v1.0',
+                            style: TextStyle(
+                              color: p.textCaption,
+                              fontSize: 11,
+                            ),
                           ),
-                        ]),
-                      ),
+                        ),
+                      ]),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -491,8 +499,10 @@ class _HeroCard extends StatelessWidget {
           const SizedBox(height: 22),
 
           // ── Stat Pills ────────────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 8.0,
+            spacing: 8.0,
             children: [
               _StatPill(
                 label: 'Track',
@@ -707,11 +717,13 @@ class _FancyInputField extends StatelessWidget {
                   color: Color(0xFFFC8181),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  error!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFFFC8181),
+                Expanded(
+                  child: Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFFC8181),
+                    ),
                   ),
                 ),
               ],

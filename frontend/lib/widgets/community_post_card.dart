@@ -216,7 +216,10 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
@@ -236,7 +239,6 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             Text(
                               _timeAgo(post['created_at']?.toString()),
                               style: TextStyle(
@@ -244,8 +246,7 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                                 fontSize: 11,
                               ),
                             ),
-                            if (followers > 0) ...[
-                              const SizedBox(width: 6),
+                            if (followers > 0)
                               Text(
                                 '· $followers followers',
                                 style: TextStyle(
@@ -253,7 +254,6 @@ class _CommunityPostCardState extends State<CommunityPostCard>
                                   fontSize: 10,
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ],

@@ -43,7 +43,7 @@ class _AddMealScreenState extends State<AddMealScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.post(
-        Uri.parse('http://localhost:5000/api/admin/addMeal'),
+        Uri.parse('http://192.168.88.10:5000/api/admin/addMeal'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer ${token?.trim()}',

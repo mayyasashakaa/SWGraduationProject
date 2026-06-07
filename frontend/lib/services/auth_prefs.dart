@@ -5,7 +5,7 @@ import 'watch_session_sync.dart';
 
 /// API host (same rules as login_screen).
 String finesseApiBase() =>
-    kIsWeb ? "http://localhost:5000" : "http://10.0.2.2:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
 
 /// Persisted auth + optional remembered email (never store raw password).
 class AuthPrefs {

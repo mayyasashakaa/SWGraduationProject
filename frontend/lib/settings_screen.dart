@@ -397,7 +397,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           icon: Icons.workspace_premium_rounded,
                           iconColor: const Color(0xFF7C6EFA),
                           title: 'Finesse Pro',
-                          subtitle: 'تجربة مجانية ثم اشتراك شهري',
+                          subtitle: 'Free trial, then monthly subscription',
                           onTap: () => Navigator.push(
                             context,
                             MaterialPageRoute(

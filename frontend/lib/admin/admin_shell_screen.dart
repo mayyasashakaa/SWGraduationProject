@@ -926,7 +926,7 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
     return Scaffold(
       backgroundColor: p.scaffold,
       appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(64),
+        preferredSize: const Size.fromHeight(70),
         child: Container(
           decoration: BoxDecoration(
             color: p.appBar,
@@ -970,6 +970,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                       children: [
                         Text(
                           _roleLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w800,
@@ -979,6 +981,8 @@ class _AdminShellScreenState extends State<AdminShellScreen> {
                         ),
                         Text(
                           finesseStaffRoleLabel(_vr),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,

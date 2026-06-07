@@ -424,4 +424,28 @@ module.exports.ensureRoleBootstrap = ensureRoleBootstrap;
 module.exports.ensureSupportTables = ensureSupportTables;
 module.exports.ensureAppSettingsTable = ensureAppSettingsTable;
 module.exports.ensureSubscriptionColumns = ensureSubscriptionColumns;
+
+const AI_CHAT_HISTORY_DDL = `
+CREATE TABLE IF NOT EXISTS ai_chat_history (
+  chat_id INT AUTO_INCREMENT PRIMARY KEY,
+  user_id INT NOT NULL,
+  message TEXT NOT NULL,
+  response LONGTEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  INDEX idx_ai_chat_history_user (user_id, created_at)
+)`;
+
+function ensureAiChatHistoryTable(callback) {
+  db.query(AI_CHAT_HISTORY_DDL, (err) => {
+    if (err) {
+      console.error("Could not ensure ai_chat_history table:", err.message);
+    } else {
+      console.log("ai_chat_history table ready ✅");
+    }
+    if (typeof callback === "function") callback(err);
+  });
+}
+
+module.exports.ensureAiChatHistoryTable = ensureAiChatHistoryTable;
 module.exports.ensureCommunityTables = ensureCommunityTables;

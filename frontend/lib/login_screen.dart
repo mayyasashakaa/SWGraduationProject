@@ -11,7 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_prefs.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 final String baseUrl = finesseApiBase();
 
@@ -233,7 +233,8 @@ class _LoginScreenState extends State<LoginScreen>
       final GoogleSignIn googleSignIn = GoogleSignIn(
         clientId: kIsWeb
             ? '852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com'
-            : null,
+            : (defaultTargetPlatform == TargetPlatform.iOS ? '852345296208-1d3525a5340adababbc855.apps.googleusercontent.com' : null),
+        serverClientId: '852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com',
         scopes: ['email', 'profile'],
       );
 
@@ -883,8 +884,10 @@ class _HeroCard extends StatelessWidget {
           const SizedBox(height: 22),
 
           // ── Stat Pills ────────────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 8.0,
+            spacing: 8.0,
             children: [
               _StatPill(
                 label: 'Workouts',
@@ -1100,11 +1103,13 @@ class _FancyInputField extends StatelessWidget {
                   color: Color(0xFFFC8181),
                 ),
                 const SizedBox(width: 4),
-                Text(
-                  error!,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    color: Color(0xFFFC8181),
+                Expanded(
+                  child: Text(
+                    error!,
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFFFC8181),
+                    ),
                   ),
                 ),
               ],

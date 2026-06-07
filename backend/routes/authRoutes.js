@@ -45,6 +45,11 @@ router.get(
   verifyToken,
   subscriptionController.verifyCheckout
 );
+router.post(
+  "/subscription/expire/:userId",
+  verifyToken,
+  subscriptionController.expireUserSubscription
+);
 router.post("/profileImage", verifyToken, authController.updateProfileImage);
 router.get("/getMealsToday", verifyToken, authController.getMealsToday);
 router.get("/getExercisesToday", verifyToken, authController.getExercisesToday);

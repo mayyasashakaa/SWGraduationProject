@@ -41,6 +41,7 @@ val finesseTextSec = Color(0x99FFFFFF)
 val finesseTextHint = Color(0x54FFFFFF)
 val finesseDivider = Color(0x0FFFFFFF)
 
+@kotlin.OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun MainTabView(api: FinesseWearApi) {
     val pagerState = rememberPagerState(pageCount = { 5 })

@@ -833,7 +833,7 @@ class _StatsGrid extends StatelessWidget {
             crossAxisCount: cols,
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
-            childAspectRatio: constraints.maxWidth > 500 ? 1.3 : 1.6,
+            childAspectRatio: constraints.maxWidth > 500 ? 1.3 : 1.1,
           ),
           itemBuilder: (_, i) => _StatCard(palette: palette, item: stats[i]),
         );
@@ -1191,7 +1191,7 @@ class _FollowStat extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

@@ -4,6 +4,7 @@ const db = require("../config/db");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const nodemailer = require("nodemailer");
+const subscriptionService = require("../services/subscriptionService");
 const {
   generateCoachReply,
   analyzeFoodImage,
@@ -26,8 +27,6 @@ const {
   addXp,
 } = require("../services/gamificationService");
 const { generateWorkoutForUser } = require("../services/workoutGeneratorService");
-const subscriptionService = require("../services/subscriptionService");
-const { bumpSingleChallenge } = require("../services/challengeProgressService");
 const {
   fetchWeeklyPerformance,
   formatWeeklyBlock,
@@ -128,7 +127,7 @@ exports.register = async (req, res) => {
              SELECT r.role_id FROM ${roleTableSql()} r WHERE LOWER(TRIM(r.role_name)) = 'user' ORDER BY r.role_id ASC LIMIT 1
            ))`,
           [name, email, hashedPassword],
-          async (err, insertResult) => {
+          (err, insertResult) => {
             if (err) {
               console.error(err);
               return res.status(500).json({
@@ -137,19 +136,12 @@ exports.register = async (req, res) => {
               });
             }
 
-            const userId = insertResult?.insertId;
-            let subscription = null;
-            if (userId) {
-              try {
-                subscription = await subscriptionService.startTrialForUser(userId);
-              } catch (trialErr) {
-                console.warn("startTrialForUser:", trialErr.message || trialErr);
-              }
+            if (insertResult && insertResult.insertId) {
+              subscriptionService.ensureTrialForMember(insertResult.insertId).catch(console.error);
             }
 
             res.status(201).json({
               message: "Registered successfully ✅",
-              subscription,
             });
           }
         );
@@ -231,12 +223,7 @@ exports.login = (req, res) => {
       const apiRole = normalizeApiRoleFromRoleName(user._role_nm);
       delete user._role_nm;
 
-      let subscription = null;
-      try {
-        subscription = await subscriptionService.getMemberSubscription(user.user_id);
-      } catch (subErr) {
-        console.warn("ensureTrialForMember (login):", subErr.message || subErr);
-      }
+      subscriptionService.ensureTrialForMember(user.user_id).catch(console.error);
 
       res.status(200).json({
         message: "Login successful ✅",
@@ -251,7 +238,6 @@ exports.login = (req, res) => {
           gender: user.gender,
           goal: user.goal,
           role: apiRole,
-          subscription,
         },
       });
     }
@@ -578,16 +564,7 @@ exports.getUserData = (req, res) => {
         user.role = normalizeApiRoleFromRoleName(user._role_nm);
         delete user._role_nm;
         delete user.user_role;
-        subscriptionService
-          .getMemberSubscription(userId)
-          .then((subscription) => {
-            user.subscription = subscription;
-            res.status(200).json(user);
-          })
-          .catch((subErr) => {
-            console.warn("getMemberSubscription (getUserData):", subErr.message || subErr);
-            res.status(200).json(user);
-          });
+        res.status(200).json(user);
       }
     );
   });
@@ -1124,22 +1101,20 @@ exports.sendAIMessage = async (req, res) => {
       console.error("meal catalog (AI):", e.message || e);
     }
 
-    // ── Weekly 7-day performance block for AI context ─────────────────────────
     let weeklyBlock = "";
     try {
       const calorieTarget = computeDailyCalorieTarget(user);
-      const stepsGoalForWeekly =
-        user?.daily_steps_goal != null && Number(user.daily_steps_goal) > 0
-          ? Number(user.daily_steps_goal)
-          : 8000;
       const weekly = await fetchWeeklyPerformance(dbQuery, req.userId, user, {
         calorieTarget,
-        stepsGoal: stepsGoalForWeekly,
-        workoutGoalMin: workoutTargetMinutesForGoal(user?.goal, user?.goal_pace),
+        stepsGoal: stepsGoalVal,
+        workoutGoalMin: workoutTargetMinutesForGoal(
+          user?.goal,
+          user?.goal_pace
+        ),
       });
       weeklyBlock = formatWeeklyBlock(weekly);
-    } catch (e) {
-      console.error("weeklyPerformance (AI):", e.message || e);
+    } catch (we) {
+      console.warn("weekly coach context:", we.message || we);
     }
 
     let responseText;
@@ -1454,17 +1429,6 @@ dashboard.goalReached =
   ((userGoalForCheck === "lose_weight" && currentWeight <= targetWeight) ||
    (userGoalForCheck === "gain_weight" && currentWeight >= targetWeight));
                               enrichDashboardPayload(dashboard);
-                              try {
-                                dashboard.subscription =
-                                  await subscriptionService.getMemberSubscription(
-                                    userId
-                                  );
-                              } catch (subErr) {
-                                console.warn(
-                                  "getMemberSubscription (dashboard):",
-                                  subErr.message || subErr
-                                );
-                              }
                               return res.status(200).json(dashboard);
                             }
                           );
@@ -1708,14 +1672,9 @@ exports.getChallengesData = (req, res) => {
             console.error(e2);
             return res.status(500).json({ message: "Database error" });
           }
-          const normalizedMine = (mine || []).map((r) => ({
-            ...r,
-            challenge_id: Number(r.challenge_id),
-            progress_percentage: Number(r.progress_percentage) || 0,
-          }));
           return res.status(200).json({
             all: allCh || [],
-            mine: normalizedMine,
+            mine: mine || [],
           });
         }
       );
@@ -1781,55 +1740,6 @@ exports.joinChallenge = (req, res) => {
     }
   );
 };
-
-exports.leaveChallenge = (req, res) => {
-  const challengeId = parseInt(req.body.challenge_id, 10);
-  if (!Number.isFinite(challengeId)) {
-    return res.status(400).json({ message: "Invalid challenge_id" });
-  }
-  const userId = req.userId;
-  db.query(
-    "DELETE FROM user_challenges WHERE user_id = ? AND challenge_id = ?",
-    [userId, challengeId],
-    (err, result) => {
-      if (err) {
-        console.error("leaveChallenge:", err.message || err);
-        return res.status(500).json({ message: "Database error" });
-      }
-      if (!result.affectedRows) {
-        return res.status(404).json({ message: "Challenge membership not found" });
-      }
-      return res.status(200).json({ message: "Left challenge" });
-    }
-  );
-};
-
-exports.checkInChallenge = async (req, res) => {
-  const challengeId = parseInt(req.body.challenge_id, 10);
-  if (!Number.isFinite(challengeId)) {
-    return res.status(400).json({ message: "Invalid challenge_id" });
-  }
-  try {
-    const row = await bumpSingleChallenge(
-      dbQuery,
-      Number(req.userId),
-      challengeId,
-      15
-    );
-    if (!row) {
-      return res.status(404).json({ message: "Active challenge not found" });
-    }
-    return res.status(200).json({
-      message: "Check-in recorded",
-      progress_percentage: row.progress_percentage,
-      status: row.status,
-    });
-  } catch (err) {
-    console.error("checkInChallenge:", err.message || err);
-    return res.status(500).json({ message: "Database error" });
-  }
-};
-
 // ================= GOOGLE LOGIN =================
 exports.googleLogin = async (req, res) => {
   const { firebaseToken, email, name } = req.body;
@@ -1858,18 +1768,8 @@ exports.googleLogin = async (req, res) => {
             );
           });
           userId = insertResult.insertId;
-          try {
-            await subscriptionService.startTrialForUser(userId);
-          } catch (trialErr) {
-            console.warn("startTrialForUser (google):", trialErr.message || trialErr);
-          }
         } else {
           userId = result[0].user_id;
-          try {
-            await subscriptionService.getMemberSubscription(userId);
-          } catch (trialErr) {
-            console.warn("ensureTrialForMember (google):", trialErr.message || trialErr);
-          }
         }
 
         const token = jwt.sign(
@@ -1878,24 +1778,70 @@ exports.googleLogin = async (req, res) => {
           { expiresIn: "1d" }
         );
 
-        let subscription = null;
-        try {
-          const data = await subscriptionService.buildSubscriptionResponse(userId);
-          subscription = data?.subscription ?? null;
-        } catch (_) {
-          /* ignore */
-        }
-
-        return res.status(200).json({
-          message: "Login successful",
-          token,
-          subscription,
-        });
+        return res.status(200).json({ message: "Login successful", token });
       }
     );
   } catch (error) {
     console.error(error);
     return res.status(500).json({ message: "Server error" });
+  }
+};
+
+exports.leaveChallenge = (req, res) => {
+  const challengeId = parseInt(req.body.challenge_id, 10);
+  if (!Number.isFinite(challengeId)) {
+    return res.status(400).json({ message: "Invalid challenge_id" });
+  }
+  const userId = req.userId;
+  db.query(
+    `UPDATE user_challenges SET status = 'cancelled'
+     WHERE user_id = ? AND challenge_id = ? AND status IN ('active', 'completed')`,
+    [userId, challengeId],
+    (err, result) => {
+      if (err) {
+        console.error(err);
+        return res.status(500).json({ message: "Database error" });
+      }
+      if (!result || result.affectedRows === 0) {
+        return res.status(404).json({ message: "Challenge not found" });
+      }
+      return res.status(200).json({ message: "Challenge left" });
+    }
+  );
+};
+
+exports.checkInChallenge = async (req, res) => {
+  try {
+    const challengeId = parseInt(req.body.challenge_id, 10);
+    if (!Number.isFinite(challengeId)) {
+      return res.status(400).json({ message: "Invalid challenge_id" });
+    }
+    const row = await bumpSingleChallenge(
+      dbQuery,
+      req.userId,
+      challengeId,
+      15
+    );
+    if (!row) {
+      return res.status(404).json({ message: "Active challenge not found" });
+    }
+    try {
+      await insertUserNotification(req.userId, {
+        type: "challenge",
+        title: "Challenge progress updated",
+        body: `You're at ${row.progress_percentage}% on your active challenge.`,
+        payload: { challenge_id: challengeId },
+      });
+    } catch (_) {}
+
+    return res.status(200).json({
+      message: "Progress updated",
+      progress_percentage: row.progress_percentage,
+      status: row.status,
+    });
+  } catch (e) {
+    console.error("checkInChallenge:", e.message || e);
+    return res.status(500).json({ message: "Database error" });
   }
 };
 
@@ -1925,7 +1871,6 @@ exports.getAiCoachWeeklyInsight = async (req, res) => {
     return res.status(500).json({ message: "Database error" });
   }
 };
-
 
 exports.analyzeFood = async (req, res) => {
   try {

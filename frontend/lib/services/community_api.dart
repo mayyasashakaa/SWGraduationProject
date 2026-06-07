@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 String _communityApiBase() =>
-    kIsWeb ? "http://localhost:5000" : "http://10.0.2.2:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
 
 class CommunityApiResult<T> {
   final T? data;

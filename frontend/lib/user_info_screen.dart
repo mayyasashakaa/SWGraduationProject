@@ -10,7 +10,7 @@ import 'home_screen.dart';
 
 final String baseUrl = kIsWeb
     ? 'http://localhost:5000'
-    : 'http://10.0.2.2:5000';
+    : 'http://192.168.88.10:5000';
 
 // ─── Accent (shared across the app) ──────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -267,41 +267,58 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
   Widget build(BuildContext context) {
     final p = _Palette.of(context);
     final screenW = MediaQuery.sizeOf(context).width;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isWide = screenW > 640;
+    final isMobile = !kIsWeb && screenW < 600;
     final hPad = isWide ? (screenW - 600) / 2 : 20.0;
 
-    return Scaffold(
-      backgroundColor: p.scaffold,
-      body: SafeArea(
-        child: CustomScrollView(
-          slivers: [
-            // ── AppBar ────────────────────────────────────────────────────
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _AppBarDelegate(palette: p, context: context),
-            ),
+    final topPadding = MediaQuery.paddingOf(context).top;
+    final bottomPadding = MediaQuery.paddingOf(context).bottom;
 
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(hPad, 24, hPad, 48),
-              sliver: SliverList(
-                delegate: SliverChildListDelegate(
-                  _loadingProfile
-                      ? [
-                          SizedBox(
-                            height: 400,
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: _accentStart,
-                              ),
+    // تطبيق padding إضافي للجوال فقط
+    final extraBottomPadding = isMobile ? 24 : 0;
+
+    return Scaffold(
+      resizeToAvoidBottomInset: false,
+      backgroundColor: p.scaffold,
+      body: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          // ── AppBar ────────────────────────────────────────────────────
+          SliverPersistentHeader(
+            pinned: true,
+            delegate: _AppBarDelegate(
+              palette: p,
+              context: context,
+              topPadding: topPadding,
+            ),
+          ),
+
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              hPad,
+              24,
+              hPad,
+              48 + bottomPadding + bottomInset + extraBottomPadding,
+            ),
+            sliver: SliverList(
+              delegate: SliverChildListDelegate(
+                _loadingProfile
+                    ? [
+                        SizedBox(
+                          height: 400,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                              color: _accentStart,
                             ),
                           ),
-                        ]
-                      : _buildContent(p),
-                ),
+                        ),
+                      ]
+                    : _buildContent(p),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -601,24 +618,29 @@ class _UserInfoScreenState extends State<UserInfoScreen> {
 class _AppBarDelegate extends SliverPersistentHeaderDelegate {
   final _Palette palette;
   final BuildContext context;
+  final double topPadding;
 
-  const _AppBarDelegate({required this.palette, required this.context});
+  const _AppBarDelegate({
+    required this.palette,
+    required this.context,
+    required this.topPadding,
+  });
 
   @override
-  double get minExtent => 64;
+  double get minExtent => 64 + topPadding;
   @override
-  double get maxExtent => 64;
+  double get maxExtent => 64 + topPadding;
 
   @override
   Widget build(BuildContext ctx, double shrinkOffset, bool overlapsContent) {
     final p = palette;
     return Container(
-      height: 64,
+      height: 64 + topPadding,
       decoration: BoxDecoration(
         color: p.appBar,
         border: Border(bottom: BorderSide(color: p.divider, width: 0.5)),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: EdgeInsets.fromLTRB(16, topPadding, 16, 0),
       child: Row(
         children: [
           GestureDetector(
@@ -654,7 +676,7 @@ class _AppBarDelegate extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_AppBarDelegate old) =>
-      old.palette.isDark != palette.isDark;
+      old.palette.isDark != palette.isDark || old.topPadding != topPadding;
 }
 
 // ─── Page header ──────────────────────────────────────────────────────────────
@@ -1006,7 +1028,8 @@ class _DateRow extends StatelessWidget {
             onTap: onPick,
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              height: 56,
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
                 color: date != null
                     ? const Color(0xFFEF4444).withValues(alpha: 0.06)
@@ -1035,18 +1058,23 @@ class _DateRow extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 10),
-                  Text(
-                    date == null
-                        ? 'Goal date — optional'
-                        : 'Goal date: ${_ymd(date!)}',
-                    style: TextStyle(
-                      color: date == null
-                          ? p.textCaption
-                          : const Color(0xFFEF4444),
-                      fontSize: 14,
-                      fontWeight: date != null
-                          ? FontWeight.w600
-                          : FontWeight.normal,
+                  Expanded(
+                    child: Center(
+                      heightFactor: 1,
+                      child: Text(
+                        date == null
+                            ? 'Goal date — optional'
+                            : 'Goal date: ${_ymd(date!)}',
+                        style: TextStyle(
+                          color: date == null
+                              ? p.textCaption
+                              : const Color(0xFFEF4444),
+                          fontSize: 14,
+                          fontWeight: date != null
+                              ? FontWeight.w600
+                              : FontWeight.normal,
+                        ),
+                      ),
                     ),
                   ),
                 ],

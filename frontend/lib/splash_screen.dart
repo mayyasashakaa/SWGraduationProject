@@ -171,7 +171,7 @@ class _SplashScreenState extends State<SplashScreen>
 
     _barCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 7000),
     );
 
     _pulseCtrl = AnimationController(
@@ -201,7 +201,7 @@ class _SplashScreenState extends State<SplashScreen>
       });
     });
 
-    Timer(const Duration(milliseconds: 2800), _goNext);
+    Timer(const Duration(milliseconds: 8000), _goNext);
   }
 
   Future<void> _goNext() async {
@@ -376,8 +376,9 @@ class _SplashScreenState extends State<SplashScreen>
         opacity: _pillsOpacity,
         child: SlideTransition(
           position: _pillsSlide,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            runSpacing: 8.0,
             children: _pills
                 .map(
                   (pill) => Padding(

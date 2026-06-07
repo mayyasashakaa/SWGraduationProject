@@ -50,6 +50,24 @@ class _ProSubscriptionScreenState extends State<ProSubscriptionScreen> {
       _error = null;
     });
     try {
+      SubscriptionInfo? returnedFromStripe;
+      try {
+        returnedFromStripe = await SubscriptionService.handleReturnFromStripe(
+          widget.token,
+        );
+      } catch (_) {
+        returnedFromStripe = null;
+      }
+      if (!mounted) return;
+      if (returnedFromStripe != null) {
+        setState(() {
+          _sub = returnedFromStripe;
+          _stripeEnabled = true;
+          _loading = false;
+        });
+        return;
+      }
+
       final r = await SubscriptionService.fetchStatus(widget.token);
       if (!mounted) return;
       setState(() {
