@@ -3,8 +3,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-String fitnessApiBase() =>
-    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+String finesseApiBase() =>
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
 
 class FitnessContentService {
   static Future<Map<String, dynamic>?> fetchWeeklyPlan(
@@ -15,7 +15,7 @@ class FitnessContentService {
         ? "?weekStart=$weekStart"
         : "";
     final res = await http.get(
-      Uri.parse("${fitnessApiBase()}/api/auth/weeklyWorkoutPlan$q"),
+      Uri.parse("${finesseApiBase()}/api/auth/weeklyWorkoutPlan$q"),
       headers: {"Authorization": "Bearer $token"},
     );
     if (res.statusCode != 200) return null;
@@ -27,7 +27,7 @@ class FitnessContentService {
     int exerciseId,
   ) async {
     final res = await http.get(
-      Uri.parse("${fitnessApiBase()}/api/auth/exercise/$exerciseId"),
+      Uri.parse("${finesseApiBase()}/api/auth/exercise/$exerciseId"),
       headers: {"Authorization": "Bearer $token"},
     );
     if (res.statusCode != 200) return null;
@@ -36,7 +36,7 @@ class FitnessContentService {
 
   static Future<Map<String, dynamic>?> fetchChallenges(String token) async {
     final res = await http.get(
-      Uri.parse("${fitnessApiBase()}/api/auth/challenges"),
+      Uri.parse("${finesseApiBase()}/api/auth/challenges"),
       headers: {"Authorization": "Bearer $token"},
     );
     if (res.statusCode != 200) return null;
@@ -45,7 +45,7 @@ class FitnessContentService {
 
   static Future<bool> joinChallenge(String token, int challengeId) async {
     final res = await http.post(
-      Uri.parse("${fitnessApiBase()}/api/auth/joinChallenge"),
+      Uri.parse("${finesseApiBase()}/api/auth/joinChallenge"),
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer $token",
@@ -57,7 +57,7 @@ class FitnessContentService {
 
   static Future<bool> leaveChallenge(String token, int challengeId) async {
     final res = await http.post(
-      Uri.parse("${fitnessApiBase()}/api/auth/leaveChallenge"),
+      Uri.parse("${finesseApiBase()}/api/auth/leaveChallenge"),
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer $token",
@@ -72,7 +72,7 @@ class FitnessContentService {
     int challengeId,
   ) async {
     final res = await http.post(
-      Uri.parse("${fitnessApiBase()}/api/auth/challengeCheckIn"),
+      Uri.parse("${finesseApiBase()}/api/auth/challengeCheckIn"),
       headers: {
         "Content-Type": "application/json",
         "Authorization": "Bearer $token",

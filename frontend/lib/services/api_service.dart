@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'auth_prefs.dart';
 
 class ApiService {
-  static const String baseUrl = "http://192.168.88.10:5000/api";
+  static String get baseUrl => "${finesseApiBase()}/api";
 
   // ======================
   // REGISTER

@@ -41,9 +41,7 @@ import '../theme/finesse_brand.dart';
 import '../theme/finesse_theme.dart';
 import '../widgets/meal_log_tile.dart';
 
-final String baseUrl = kIsWeb
-    ? "http://localhost:5000"
-    : "http://192.168.88.10:5000";
+final String baseUrl = finesseApiBase();
 
 // ─── Accent (shared) ──────────────────────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);
@@ -1708,7 +1706,7 @@ class _MobileBottomNav extends StatelessWidget {
             item(_NavItem.overview, Icons.dashboard_rounded, "Home"),
             item(_NavItem.meals, Icons.restaurant_menu_rounded, "Meals"),
             item(_NavItem.workout, Icons.fitness_center_rounded, "Workout"),
-            item(_NavItem.community, Icons.people_rounded, "Community"),
+            item(_NavItem.community, Icons.people_rounded, "Social"),
             item(_NavItem.aiCoach, Icons.auto_awesome_rounded, "AI Coach"),
             item(_NavItem.settings, Icons.settings_outlined, "More"),
           ],
@@ -2172,7 +2170,9 @@ class _StatCardsRow extends StatelessWidget {
           return Wrap(
             spacing: gap,
             runSpacing: gap,
-            children: cards.map((c) => SizedBox(width: cardW, child: c)).toList(),
+            children: cards
+                .map((c) => SizedBox(width: cardW, child: c))
+                .toList(),
           );
         }
         final cardW = (box.maxWidth - gap * (n - 1)) / n;

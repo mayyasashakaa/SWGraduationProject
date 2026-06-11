@@ -2,10 +2,9 @@ import 'dart:convert' show jsonEncode;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'services/auth_prefs.dart';
 
-final String _baseUrl = kIsWeb
-    ? "http://localhost:5000"
-    : "http://192.168.88.10:5000";
+final String _baseUrl = finesseApiBase();
 
 // ─── Palette (identical to SettingsScreen / RemindersScreen) ─────────────────
 class _Palette {

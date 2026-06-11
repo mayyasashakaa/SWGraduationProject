@@ -3,7 +3,6 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// ── توحيد الهوية البصرية ──
 class FC {
   static const bgDark = Color(0xFF0F172A);
   static const bgAlt = Color(0xFFF3F6FB);

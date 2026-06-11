@@ -132,7 +132,7 @@ class FinesseApp extends StatelessWidget {
               ),
             ),
           ),
-          home: const SplashScreen(),
+          home: const LandingPage(),
         );
       },
     );

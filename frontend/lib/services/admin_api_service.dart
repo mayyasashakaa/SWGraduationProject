@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 String _adminBase() {
-  final host = kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+  final host = kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
   return "$host/api/admin";
 }
 

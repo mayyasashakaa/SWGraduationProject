@@ -534,7 +534,7 @@ class _SliverAppBarDelegate extends SliverPersistentHeaderDelegate {
                   ),
                 ),
                 Text(
-                  'Log weekly · watch the trend · hit your target',
+                  'Log weekly · watch the trend',
                   style: TextStyle(
                     color: p.textCaption,
                     fontSize: 11,

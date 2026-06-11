@@ -3,9 +3,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'watch_session_sync.dart';
 
-/// API host (same rules as login_screen).
+/// API host for both web and mobile on the local network.
+///
+/// Use the machine IP address so real devices on the same Wi-Fi can reach the
+/// backend. If you run a local emulator instead, swap this to `localhost` or
+/// `10.0.2.2` as needed.
 String finesseApiBase() =>
-    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
 
 /// Persisted auth + optional remembered email (never store raw password).
 class AuthPrefs {

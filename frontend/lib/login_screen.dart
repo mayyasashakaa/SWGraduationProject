@@ -11,7 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_prefs.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import '../services/watch_session_sync.dart';
+import 'package:flutter/foundation.dart'
+    show kIsWeb, defaultTargetPlatform, TargetPlatform;
 
 final String baseUrl = finesseApiBase();
 
@@ -201,7 +203,7 @@ class _LoginScreenState extends State<LoginScreen>
           email: email,
           rememberEmail: _rememberEmail,
         );
-
+        await WatchSessionSync.push(token: token);
         if (!mounted) return;
         Navigator.pushReplacement(
           context,
@@ -233,8 +235,12 @@ class _LoginScreenState extends State<LoginScreen>
       final GoogleSignIn googleSignIn = GoogleSignIn(
         clientId: kIsWeb
             ? '852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com'
-            : (defaultTargetPlatform == TargetPlatform.iOS ? '852345296208-1d3525a5340adababbc855.apps.googleusercontent.com' : null),
-        serverClientId: '852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com',
+            : (defaultTargetPlatform == TargetPlatform.iOS
+                  ? '852345296208-1d3525a5340adababbc855.apps.googleusercontent.com'
+                  : null),
+        serverClientId: kIsWeb
+            ? null
+            : '852345296208-t2hg5623acbh50odbsbei4uclngubbcs.apps.googleusercontent.com',
         scopes: ['email', 'profile'],
       );
 
@@ -323,7 +329,7 @@ class _LoginScreenState extends State<LoginScreen>
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(AuthPrefs.userRoleKey, role);
       await AuthPrefs.saveSession(token, email: email, rememberEmail: true);
-
+      await WatchSessionSync.push(token: token);
       if (!mounted) return;
       Navigator.pushReplacement(
         context,

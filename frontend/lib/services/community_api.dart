@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 String _communityApiBase() =>
-    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
 
 class CommunityApiResult<T> {
   final T? data;
@@ -248,13 +248,14 @@ class CommunityApi {
     }
   }
 
-  
   static Future<CommunityApiResult<Map<String, dynamic>>> fetchUserProfile(
     String token,
     int userId,
   ) async {
     try {
-      final uri = Uri.parse('${_communityApiBase()}/api/community/users/$userId/profile');
+      final uri = Uri.parse(
+        '${_communityApiBase()}/api/community/users/$userId/profile',
+      );
       final res = await http.get(uri, headers: _headers(token));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
@@ -275,12 +276,17 @@ class CommunityApi {
     int userId,
   ) async {
     try {
-      final uri = Uri.parse('${_communityApiBase()}/api/community/users/$userId/followers');
+      final uri = Uri.parse(
+        '${_communityApiBase()}/api/community/users/$userId/followers',
+      );
       final res = await http.get(uri, headers: _headers(token));
       if (res.statusCode == 200) {
         return CommunityApiResult(data: jsonDecode(res.body) as List<dynamic>);
       }
-      return CommunityApiResult(error: _errorFromResponse(res), statusCode: res.statusCode);
+      return CommunityApiResult(
+        error: _errorFromResponse(res),
+        statusCode: res.statusCode,
+      );
     } catch (e) {
       debugPrint('CommunityApi.fetchFollowers error: $e');
       return CommunityApiResult(error: e.toString());
@@ -292,12 +298,17 @@ class CommunityApi {
     int userId,
   ) async {
     try {
-      final uri = Uri.parse('${_communityApiBase()}/api/community/users/$userId/following');
+      final uri = Uri.parse(
+        '${_communityApiBase()}/api/community/users/$userId/following',
+      );
       final res = await http.get(uri, headers: _headers(token));
       if (res.statusCode == 200) {
         return CommunityApiResult(data: jsonDecode(res.body) as List<dynamic>);
       }
-      return CommunityApiResult(error: _errorFromResponse(res), statusCode: res.statusCode);
+      return CommunityApiResult(
+        error: _errorFromResponse(res),
+        statusCode: res.statusCode,
+      );
     } catch (e) {
       debugPrint('CommunityApi.fetchFollowing error: $e');
       return CommunityApiResult(error: e.toString());

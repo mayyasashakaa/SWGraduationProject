@@ -5,12 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../services/auth_prefs.dart';
 import '../theme/finesse_brand.dart';
 import 'home_screen.dart';
 
-final String baseUrl = kIsWeb
-    ? 'http://localhost:5000'
-    : 'http://192.168.88.10:5000';
+final String baseUrl = finesseApiBase();
 
 // ─── Accent (shared across the app) ──────────────────────────────────────────
 const _accentStart = Color(0xFF7C6EFA);

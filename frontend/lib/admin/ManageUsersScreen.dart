@@ -40,7 +40,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
       String? token = prefs.getString('token');
 
       final response = await http.get(
-        Uri.parse('http://192.168.88.10:5000/api/admin/getAllUsers'),
+        Uri.parse('http://localhost:5000/api/admin/getAllUsers'),
         headers: {'Authorization': 'Bearer ${token?.trim()}'},
       );
 
@@ -111,7 +111,7 @@ class _ManageUsersScreenState extends State<ManageUsersScreen> {
         SharedPreferences prefs = await SharedPreferences.getInstance();
         String? token = prefs.getString('token');
         final response = await http.delete(
-          Uri.parse('http://192.168.88.10:5000/api/admin/deleteUser/$userId'),
+          Uri.parse('http://localhost:5000/api/admin/deleteUser/$userId'),
           headers: {'Authorization': 'Bearer ${token?.trim()}'},
         );
 

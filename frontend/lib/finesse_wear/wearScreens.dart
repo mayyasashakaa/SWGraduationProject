@@ -4,7 +4,7 @@ import 'FinesseWearAPI.dart';
 import 'WearDashboardData.dart';
 
 // ═══════════════════════════════════════════
-// FINESSE BRAND COLORS — نفس Swift بالضبط
+// FINESSE BRAND COLORS
 // ═══════════════════════════════════════════
 class FC {
   static const accent = Color(0xFF7C6EFA);
@@ -17,14 +17,49 @@ class FC {
   static const amber = Color(0xFFF59E0B);
   static const green = Color(0xFF4ADE80);
   static const pink = Color(0xFFEC4899);
-  static const textPrim = Color(0xDEFFFFFF); // white 87%
-  static const textSec = Color(0x99FFFFFF); // white 60%
-  static const textHint = Color(0x55FFFFFF); // white 33%
-  static const divider = Color(0x0FFFFFFF); // white 6%
+  static const textPrim = Color(0xDEFFFFFF);
+  static const textSec = Color(0x99FFFFFF);
+  static const textHint = Color(0x55FFFFFF);
+  static const divider = Color(0x0FFFFFFF);
 }
 
 // ═══════════════════════════════════════════
-// MAIN TAB VIEW — نفس MainTabView في Swift
+// WEAR SAFE AREA — يقطع الزوايا الدائرية
+// ═══════════════════════════════════════════
+class _WearSafeArea extends StatelessWidget {
+  final Widget child;
+  const _WearSafeArea({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    // نحصل على حجم الشاشة الفعلي
+    final size = MediaQuery.of(context).size;
+    final isRound =
+        size.width == size.height; // الساعة الدائرية width == height
+
+    if (isRound) {
+      // نحسب padding آمن بناءً على نصف القطر
+      final safeInset = size.width * 0.12; // 12% من كل جهة
+      return ClipOval(
+        child: Container(
+          color: FC.bg,
+          padding: EdgeInsets.all(safeInset),
+          child: child,
+        ),
+      );
+    }
+
+    // ساعة مربعة — padding عادي
+    return Container(
+      color: FC.bg,
+      padding: const EdgeInsets.all(8),
+      child: child,
+    );
+  }
+}
+
+// ═══════════════════════════════════════════
+// MAIN TAB VIEW
 // ═══════════════════════════════════════════
 class WearMainTabView extends StatefulWidget {
   const WearMainTabView({super.key});
@@ -41,7 +76,7 @@ class _WearMainTabViewState extends State<WearMainTabView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final api = context.read<FinesseWearAPI>();
-      api.fetchDashboard(); // نفس onAppear في Swift
+      api.fetchDashboard();
       api.fetchCoachTip();
     });
   }
@@ -66,7 +101,7 @@ class _WearMainTabViewState extends State<WearMainTabView> {
 }
 
 // ═══════════════════════════════════════════
-// SCREEN 1: DASHBOARD — نفس DashboardView
+// SCREEN 1: DASHBOARD
 // ═══════════════════════════════════════════
 class WearDashboardScreen extends StatelessWidget {
   const WearDashboardScreen({super.key});
@@ -78,128 +113,149 @@ class WearDashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.watch<FinesseWearAPI>();
 
-    return Container(
-      color: FC.bg,
-      padding: const EdgeInsets.all(10),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          if (api.isLoading)
-            const CircularProgressIndicator(color: FC.accent)
-          else if (api.dashboard != null) ...[
-            // Logo row
-            Row(
+    return _WearSafeArea(
+      child: api.isLoading
+          ? const Center(
+              child: CircularProgressIndicator(
+                color: FC.accent,
+                strokeWidth: 2,
+              ),
+            )
+          : api.dashboard == null
+          ? const Center(
+              child: Text(
+                'No data',
+                style: TextStyle(color: FC.textHint, fontSize: 10),
+              ),
+            )
+          : Column(
               mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 18,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: FC.accent,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: const Icon(Icons.bolt, size: 10, color: Colors.white),
-                ),
-                const SizedBox(width: 5),
-                const Text(
-                  'Finesse',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w900,
-                    color: FC.accent,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 3),
-            Text(
-              'Hey, ${api.dashboard!.userName}',
-              style: const TextStyle(fontSize: 9, color: FC.textHint),
-            ),
-
-            if (api.errorMessage != null) ...[
-              const SizedBox(height: 3),
-              Text(
-                api.errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 8, color: FC.pink),
-              ),
-            ],
-
-            const SizedBox(height: 5),
-            const Divider(color: FC.divider, height: 1),
-            const SizedBox(height: 5),
-
-            // Mini stat cards
-            Row(
-              children: [
-                Expanded(
-                  child: _MiniStatCard(
-                    icon: Icons.directions_walk,
-                    value: _formatSteps(api.dashboard!.stepsToday),
-                    label: 'steps',
-                    color: FC.amber,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: _MiniStatCard(
-                    icon: Icons.water_drop,
-                    value:
-                        '${api.dashboard!.waterMl ~/ 250}/${api.dashboard!.waterGoal ~/ 250}',
-                    label: 'cups',
-                    color: FC.blue,
-                  ),
-                ),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: _MiniStatCard(
-                    icon: Icons.local_fire_department,
-                    value: '${api.dashboard!.loggedCaloriesToday}',
-                    label: 'kcal',
-                    color: FC.teal,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-
-            // Streak pill
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: FC.accent.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(
-                  color: FC.accent.withOpacity(0.25),
-                  width: 0.5,
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.star, size: 8, color: FC.amber),
-                  const SizedBox(width: 4),
-                  Text(
-                    '${api.dashboard!.streakDays} day streak',
-                    style: const TextStyle(
-                      fontSize: 9,
-                      fontWeight: FontWeight.bold,
-                      color: FC.accent,
+                // Logo row
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: FC.accent,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: const Icon(
+                        Icons.bolt,
+                        size: 8,
+                        color: Colors.white,
+                      ),
                     ),
+                    const SizedBox(width: 4),
+                    const Text(
+                      'Finesse',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        color: FC.accent,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  'Hey, ${api.dashboard!.userName}',
+                  style: const TextStyle(fontSize: 8, color: FC.textHint),
+                ),
+
+                if (api.errorMessage != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    api.errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 7, color: FC.pink),
                   ),
                 ],
-              ),
+
+                const SizedBox(height: 4),
+                const Divider(color: FC.divider, height: 1),
+                const SizedBox(height: 4),
+
+                // Mini stat cards
+                Row(
+                  children: [
+                    Expanded(
+                      child: _MiniStatCard(
+                        icon: Icons.directions_walk,
+                        value: _formatSteps(api.dashboard!.stepsToday),
+                        label: 'steps',
+                        color: FC.amber,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _MiniStatCard(
+                        icon: Icons.water_drop,
+                        value:
+                            '${api.dashboard!.waterMl ~/ 250}/${api.dashboard!.waterGoal ~/ 250}',
+                        label: 'cups',
+                        color: FC.blue,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: _MiniStatCard(
+                        icon: Icons.local_fire_department,
+                        value: '${api.dashboard!.loggedCaloriesToday}',
+                        label: 'kcal',
+                        color: FC.teal,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+
+                // Streak pill
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: FC.accent.withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(7),
+                    border: Border.all(
+                      color: FC.accent.withOpacity(0.25),
+                      width: 0.5,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.local_fire_department,
+                        size: 8,
+                        color: FC.amber,
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        '${api.dashboard!.streakDays} day streak',
+                        style: const TextStyle(
+                          fontSize: 8,
+                          fontWeight: FontWeight.bold,
+                          color: FC.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ],
-      ),
     );
   }
 }
 
 // ═══════════════════════════════════════════
-// SCREEN 2: STEPS — نفس StepsView
+// SCREEN 2: STEPS
 // ═══════════════════════════════════════════
 class WearStepsScreen extends StatelessWidget {
   const WearStepsScreen({super.key});
@@ -209,12 +265,11 @@ class WearStepsScreen extends StatelessWidget {
     final api = context.watch<FinesseWearAPI>();
     final d = api.dashboard;
 
-    return Container(
-      color: FC.bg,
-      padding: const EdgeInsets.all(11),
+    return _WearSafeArea(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _ScreenHeader(
             icon: Icons.directions_walk,
@@ -222,35 +277,35 @@ class WearStepsScreen extends StatelessWidget {
             color: FC.amber,
           ),
           if (d != null) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               '${d.stepsToday}',
               style: const TextStyle(
-                fontSize: 30,
+                fontSize: 26,
                 fontWeight: FontWeight.w100,
                 color: FC.textPrim,
               ),
             ),
             Text(
-              'of ${d.stepsGoal} goal',
-              style: const TextStyle(fontSize: 8, color: FC.textHint),
+              'of ${d.stepsGoal}',
+              style: const TextStyle(fontSize: 7, color: FC.textHint),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             _ProgressBar(
               value: d.stepsToday.toDouble(),
               max: d.stepsGoal.toDouble(),
               color: FC.amber,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               '${(d.stepsToday / d.stepsGoal * 100).toInt()}%',
               style: const TextStyle(
-                fontSize: 9,
+                fontSize: 8,
                 fontWeight: FontWeight.bold,
                 color: FC.amber,
               ),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Row(
               children: [
                 Expanded(
@@ -260,7 +315,7 @@ class WearStepsScreen extends StatelessWidget {
                     color: FC.teal,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
                   child: _SmallBadge(
                     label: 'Km',
@@ -268,7 +323,7 @@ class WearStepsScreen extends StatelessWidget {
                     color: FC.textSec,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
                   child: _SmallBadge(
                     label: 'Min',
@@ -286,7 +341,7 @@ class WearStepsScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════
-// SCREEN 3: WATER — نفس WaterView
+// SCREEN 3: WATER
 // ═══════════════════════════════════════════
 class WearWaterScreen extends StatelessWidget {
   const WearWaterScreen({super.key});
@@ -296,12 +351,11 @@ class WearWaterScreen extends StatelessWidget {
     final api = context.watch<FinesseWearAPI>();
     final d = api.dashboard;
 
-    return Container(
-      color: FC.bg,
-      padding: const EdgeInsets.all(11),
+    return _WearSafeArea(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _ScreenHeader(
             icon: Icons.water_drop,
@@ -309,37 +363,35 @@ class WearWaterScreen extends StatelessWidget {
             color: FC.blue,
           ),
           if (d != null) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               '${(d.waterMl / 1000).toStringAsFixed(1)} L',
               style: const TextStyle(
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: FontWeight.w100,
                 color: FC.blue,
               ),
             ),
             Text(
-              'of ${(d.waterGoal / 1000).toStringAsFixed(1)} L goal',
-              style: const TextStyle(fontSize: 8, color: FC.textHint),
+              'of ${(d.waterGoal / 1000).toStringAsFixed(1)} L',
+              style: const TextStyle(fontSize: 7, color: FC.textHint),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             _ProgressBar(
               value: d.waterMl.toDouble(),
               max: d.waterGoal.toDouble(),
               color: FC.blue,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Text(
               '${(d.waterMl / d.waterGoal * 100).toInt()}%',
               style: const TextStyle(
-                fontSize: 9,
+                fontSize: 8,
                 fontWeight: FontWeight.bold,
                 color: FC.blue,
               ),
             ),
             const SizedBox(height: 5),
-
-            // Add glass button — نفس Swift
             GestureDetector(
               onTap: () => api.addWater(),
               child: Container(
@@ -347,7 +399,7 @@ class WearWaterScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 5),
                 decoration: BoxDecoration(
                   color: FC.blue.withOpacity(0.12),
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(7),
                   border: Border.all(
                     color: FC.blue.withOpacity(0.25),
                     width: 0.5,
@@ -357,18 +409,11 @@ class WearWaterScreen extends StatelessWidget {
                   '+ Add glass',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9,
                     fontWeight: FontWeight.bold,
                     color: FC.blue,
                   ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Center(
-              child: Text(
-                '250ml per cup',
-                style: TextStyle(fontSize: 8, color: FC.textHint),
               ),
             ),
           ],
@@ -379,7 +424,7 @@ class WearWaterScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════
-// SCREEN 4: CALORIES — نفس CaloriesView
+// SCREEN 4: CALORIES
 // ═══════════════════════════════════════════
 class WearCaloriesScreen extends StatelessWidget {
   const WearCaloriesScreen({super.key});
@@ -389,59 +434,62 @@ class WearCaloriesScreen extends StatelessWidget {
     final api = context.watch<FinesseWearAPI>();
     final d = api.dashboard;
 
-    return Container(
-      color: FC.bg,
-      padding: const EdgeInsets.all(11),
+    return _WearSafeArea(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _ScreenHeader(
-            icon: Icons.check_circle_outline,
+            icon: Icons.local_fire_department,
             title: 'Calories',
             color: FC.teal,
           ),
           if (d != null) ...[
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Text(
               '${d.loggedCaloriesToday}',
               style: const TextStyle(
-                fontSize: 28,
+                fontSize: 24,
                 fontWeight: FontWeight.w100,
                 color: FC.teal,
               ),
             ),
             Text(
               'of ${d.caloriesGoal} kcal',
-              style: const TextStyle(fontSize: 8, color: FC.textHint),
+              style: const TextStyle(fontSize: 7, color: FC.textHint),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             _ProgressBar(
               value: d.loggedCaloriesToday.toDouble(),
               max: d.caloriesGoal.toDouble(),
               color: FC.teal,
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 2),
             Builder(
               builder: (_) {
                 final remaining = d.caloriesGoal - d.loggedCaloriesToday;
                 return Text(
-                  '$remaining kcal remaining',
+                  '$remaining kcal left',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 8,
                     fontWeight: FontWeight.bold,
                     color: remaining > 0 ? FC.green : FC.pink,
                   ),
                 );
               },
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             Row(
               children: [
                 Expanded(
-                  child: _SmallBadge(label: 'P', value: '${d.macros?['protein'] ?? 0}g', color: FC.blue),
+                  child: _SmallBadge(
+                    label: 'P',
+                    value: '${d.macros?['protein'] ?? 0}g',
+                    color: FC.blue,
+                  ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
                   child: _SmallBadge(
                     label: 'C',
@@ -449,9 +497,13 @@ class WearCaloriesScreen extends StatelessWidget {
                     color: FC.amber,
                   ),
                 ),
-                const SizedBox(width: 5),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: _SmallBadge(label: 'F', value: '${d.macros?['fats'] ?? 0}g', color: FC.pink),
+                  child: _SmallBadge(
+                    label: 'F',
+                    value: '${d.macros?['fats'] ?? 0}g',
+                    color: FC.pink,
+                  ),
                 ),
               ],
             ),
@@ -463,7 +515,7 @@ class WearCaloriesScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════
-// SCREEN 5: AI COACH — نفس CoachView
+// SCREEN 5: AI COACH
 // ═══════════════════════════════════════════
 class WearCoachScreen extends StatelessWidget {
   const WearCoachScreen({super.key});
@@ -472,29 +524,28 @@ class WearCoachScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final api = context.watch<FinesseWearAPI>();
 
-    return Container(
-      color: FC.bg,
-      padding: const EdgeInsets.all(11),
+    return _WearSafeArea(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const _ScreenHeader(
             icon: Icons.psychology,
             title: 'AI Coach',
             color: FC.accent,
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
           const Divider(color: FC.divider, height: 1),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
 
           // Tip card
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(8),
+            padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
               color: FC.card,
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(7),
               border: Border.all(
                 color: FC.accent.withOpacity(0.20),
                 width: 0.5,
@@ -502,24 +553,25 @@ class WearCoachScreen extends StatelessWidget {
             ),
             child: Text(
               api.coachTip,
-              maxLines: 4,
+              maxLines: 3,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 10, color: FC.textSec),
+              style: const TextStyle(fontSize: 8, color: FC.textSec),
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
 
           // Refresh button
           GestureDetector(
             onTap: () => api.fetchCoachTip(),
             child: const Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.refresh, size: 10, color: FC.accent),
-                SizedBox(width: 4),
+                Icon(Icons.refresh, size: 9, color: FC.accent),
+                SizedBox(width: 3),
                 Text(
-                  'Refresh tip',
+                  'Refresh',
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 8,
                     fontWeight: FontWeight.bold,
                     color: FC.accent,
                   ),
@@ -527,28 +579,28 @@ class WearCoachScreen extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(height: 5),
+          const SizedBox(height: 4),
 
           // XP badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               color: FC.accent.withOpacity(0.10),
-              borderRadius: BorderRadius.circular(7),
+              borderRadius: BorderRadius.circular(6),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star, size: 8, color: FC.amber),
-                const SizedBox(width: 4),
+                const Icon(Icons.star, size: 7, color: FC.amber),
+                const SizedBox(width: 3),
                 Builder(
                   builder: (_) {
                     final level = api.dashboard?.gamification?['level'] ?? 1;
                     final xp = api.dashboard?.gamification?['xpTotal'] ?? 0;
                     return Text(
-                      'Level $level · $xp XP',
+                      'Lv$level · $xp XP',
                       style: const TextStyle(
-                        fontSize: 9,
+                        fontSize: 8,
                         fontWeight: FontWeight.bold,
                         color: FC.accentEnd,
                       ),
@@ -565,10 +617,8 @@ class WearCoachScreen extends StatelessWidget {
 }
 
 // ═══════════════════════════════════════════
-// REUSABLE COMPONENTS — نفس Swift
+// REUSABLE COMPONENTS
 // ═══════════════════════════════════════════
-
-// نفس FinesseScreenHeader
 class _ScreenHeader extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -583,21 +633,22 @@ class _ScreenHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 22,
-          height: 22,
+          width: 18,
+          height: 18,
           decoration: BoxDecoration(
             color: color.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(7),
+            borderRadius: BorderRadius.circular(6),
           ),
-          child: Icon(icon, size: 11, color: color),
+          child: Icon(icon, size: 10, color: color),
         ),
-        const SizedBox(width: 5),
+        const SizedBox(width: 4),
         Text(
           title,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w900,
             color: color,
           ),
@@ -607,7 +658,6 @@ class _ScreenHeader extends StatelessWidget {
   }
 }
 
-// نفس MiniStatCard
 class _MiniStatCard extends StatelessWidget {
   final IconData icon;
   final String value;
@@ -624,31 +674,31 @@ class _MiniStatCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       decoration: BoxDecoration(
         color: FC.card,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: color),
+          Icon(icon, size: 9, color: color),
           const SizedBox(height: 2),
           Text(
             value,
             style: const TextStyle(
-              fontSize: 9,
+              fontSize: 8,
               fontWeight: FontWeight.bold,
               color: FC.textPrim,
             ),
           ),
-          Text(label, style: const TextStyle(fontSize: 7, color: FC.textHint)),
+          Text(label, style: const TextStyle(fontSize: 6, color: FC.textHint)),
         ],
       ),
     );
   }
 }
 
-// نفس SmallBadge
 class _SmallBadge extends StatelessWidget {
   final String label;
   final String value;
@@ -663,18 +713,19 @@ class _SmallBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: 3),
       decoration: BoxDecoration(
         color: FC.card,
-        borderRadius: BorderRadius.circular(7),
+        borderRadius: BorderRadius.circular(6),
       ),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(label, style: const TextStyle(fontSize: 7, color: FC.textHint)),
+          Text(label, style: const TextStyle(fontSize: 6, color: FC.textHint)),
           Text(
             value,
             style: TextStyle(
-              fontSize: 10,
+              fontSize: 9,
               fontWeight: FontWeight.bold,
               color: color,
             ),
@@ -685,7 +736,6 @@ class _SmallBadge extends StatelessWidget {
   }
 }
 
-// نفس FinesseProgressBar
 class _ProgressBar extends StatelessWidget {
   final double value;
   final double max;
@@ -704,18 +754,18 @@ class _ProgressBar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         return SizedBox(
-          height: 4,
+          height: 3,
           child: Stack(
             children: [
               Container(
-                height: 4,
+                height: 3,
                 decoration: BoxDecoration(
                   color: FC.card,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
               Container(
-                height: 4,
+                height: 3,
                 width: constraints.maxWidth * progress,
                 decoration: BoxDecoration(
                   color: color,

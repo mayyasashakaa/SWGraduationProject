@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 /// Same host logic as [HomeScreen] dashboard calls.
 String mealIntakeBaseUrl() =>
-    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
 
 class MealIntakeService {
   static Future<bool> log({

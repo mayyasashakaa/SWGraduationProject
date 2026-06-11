@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 String workoutLogBaseUrl() =>
-    kIsWeb ? "http://localhost:5000" : "http://192.168.88.10:5000";
+    kIsWeb ? "http://localhost:5000" : "http://192.168.88.7:5000";
 
 class WorkoutLogService {
   /// Logs a completed session; [minutes] should match the session you finished.

@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 import 'FinesseWearAPI.dart';
 import 'WearScreens.dart';
 
-// نفس FinesseWatchApp في Swift
 void main() {
   runApp(
     ChangeNotifierProvider(
